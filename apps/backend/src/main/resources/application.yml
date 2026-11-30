@@ -175,6 +175,13 @@ diligence:
     # (ADM-06 retention, #90). The cron runs on one replica (ShedLock).
     log-retention: ${WEBHOOK_LOG_RETENTION:P30D}
     log-retention-cron: ${WEBHOOK_LOG_RETENTION_CRON:0 30 2 * * *}
+  audit:
+    # Retention for the append-only audit log (#189, PDP §11). It is partitioned by month; the scheduled job keeps the
+    # current and next month's partitions and drops whole partitions older than this, recording the drop in the log.
+    # Confirm the period against UU PDP and record-keeping obligations (docs/governance/retention.md). Runs on one
+    # replica (ShedLock).
+    retention: ${AUDIT_LOG_RETENTION:P1095D}
+    partition-maintenance-cron: ${AUDIT_PARTITION_MAINTENANCE_CRON:0 15 3 * * *}
   dataroom:
     # Time zone of the timestamp in viewer watermarks (PRD DOC-04).
     watermark-zone: ${WATERMARK_ZONE:Asia/Jakarta}
