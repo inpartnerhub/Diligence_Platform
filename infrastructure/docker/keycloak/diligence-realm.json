@@ -353,15 +353,15 @@
       "serviceAccountsEnabled": false,
       "frontchannelLogout": true,
       "redirectUris": [
-        "http://localhost:3000/auth/callback",
-        "http://localhost:3000/*"
+        "${DILIGENCE_WEB_BASE_URL:http://localhost:3000}/auth/callback",
+        "${DILIGENCE_WEB_BASE_URL:http://localhost:3000}/*"
       ],
       "webOrigins": [
-        "http://localhost:3000"
+        "${DILIGENCE_WEB_BASE_URL:http://localhost:3000}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/*"
+        "post.logout.redirect.uris": "${DILIGENCE_WEB_BASE_URL:http://localhost:3000}/*"
       },
       "protocolMappers": [
         {

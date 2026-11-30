@@ -63,7 +63,11 @@ The platform is Azure Indonesia Central (ADR-0003), on AKS as proposed in ADR-00
 - Production Keycloak image and Kubernetes manifests (overlay per environment, internal-only `/admin` access via
   `kubectl port-forward`, AWS Secrets Manager `ExternalSecret`, restricted Pod Security, NetworkPolicies, and
   `ServiceMonitor`) now live in `infrastructure/docker/keycloak/Dockerfile` and `infrastructure/kubernetes/keycloak/`.
-- Remaining work: realm configuration as code (`keycloak-config-cli`) with the `localhost` check, and a runbook update
-  (`docs/runbooks/keycloak-outage.md`) for upgrades and restore.
+- Per-environment realm URIs (#169): the `diligence-web` client's redirect/post-logout URIs and web origin use the
+  `${DILIGENCE_WEB_BASE_URL:http://localhost:3000}` placeholder, resolved by Keycloak at realm import. The single-server
+  compose stack ([compose.prod.yaml](../../compose.prod.yaml), ADR-0012) sets it from `APP_DOMAIN`, and an Infrastructure
+  CI check refuses a bare `localhost` URI and a non-https value, so staging/prod never import `localhost` redirect URIs.
+- Remaining work: for the multi-node AWS EKS path, apply the full realm as code (`keycloak-config-cli` Job per overlay,
+  which that path's Keycloak does not yet run) so the whole realm — not only the client URIs — is reconciled on deploy.
 - #187 does not gain a subprocessor for identity.
 - Realm changes in future pull requests are reviewed like any other code and reach every environment the same way.
