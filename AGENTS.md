@@ -18,7 +18,7 @@ apps/frontend/    Next.js 16 / React 19 / TypeScript / Ant Design 6, BFF auth, n
 database/         Flyway migrations (one schema per module, RLS policies) + local-only seeds
 infrastructure/   docker (local & prod images), kubernetes (Kustomize overlays), terraform
 tests/            e2e (Playwright), performance (k6), security (OWASP ZAP DAST)
-docs/             prd, adr, api, guides, runbooks, security, uat
+docs/             prd, adr, api, guides, governance, runbooks, security, uat
 compose.yaml      Local dev stack          compose.prod.yaml  Single-server prod (ADR-0012)
 ```
 

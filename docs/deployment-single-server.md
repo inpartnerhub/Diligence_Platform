@@ -85,7 +85,7 @@ Wait for `keycloak`, `backend`, `frontend`, and `caddy` to become `healthy`. On 
    Open `http://127.0.0.1:8180/admin` locally and sign in with `KEYCLOAK_ADMIN_USERNAME` / `KEYCLOAK_ADMIN_PASSWORD`.
 2. In the `diligence` realm:
    - Set client `diligence-admin-api` secret to `KEYCLOAK_ADMIN_CLIENT_SECRET`.
-   - Set client `diligence-web` secret to `OIDC_CLIENT_SECRET`, and ensure Valid Redirect URIs include `https://<APP_DOMAIN>/auth/callback` and Web Origins include `https://<APP_DOMAIN>`.
+   - Set client `diligence-web` secret to `OIDC_CLIENT_SECRET`. Its Valid Redirect URIs, post-logout URIs and Web Origins are set automatically at realm import from `APP_DOMAIN` (`DILIGENCE_WEB_BASE_URL` in `compose.prod.yaml`, #169) — only adjust them by hand if the realm was imported before `APP_DOMAIN` was set, or to add an extra host.
    - Configure SMTP settings in Realm Settings → Email if Keycloak sends verification/reset e-mails directly.
    - Create the initial `SUPER_ADMIN` user (OTP enrollment is enforced on first login).
 
