@@ -37,8 +37,12 @@ fi
 
 for db in "$POSTGRES_DB" "$KEYCLOAK_DB_NAME"; do
   out="$BACKUP_DIR/${db}-${STAMP}.sql.gz"
+  # Keep ownership and privileges in the dump: the runtime role diligence_app owns no objects but holds the GRANTs and
+  # ALTER DEFAULT PRIVILEGES that row-level security relies on. Dumping with --no-owner --no-privileges stripped them,
+  # so a restored database refused every diligence_app query (verified by the restore drill, #68). The restore
+  # recreates the cluster roles from the globals dump first, so the ownership/ACL references resolve.
   docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T postgres \
-    pg_dump -U "$POSTGRES_USER" --no-owner --no-privileges "$db" | gzip -9 > "$out"
+    pg_dump -U "$POSTGRES_USER" "$db" | gzip -9 > "$out"
   echo "Created backup: $out"
   if [ -n "${BACKUP_S3_URI:-}" ]; then
     aws s3 cp "$out" "${BACKUP_S3_URI%/}/${db}-${STAMP}.sql.gz"
