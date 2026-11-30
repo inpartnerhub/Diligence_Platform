@@ -77,7 +77,9 @@ class AuditCsvExportIntegrationTest {
             var plan = String.join("\n", jdbc.queryForList(
                     "EXPLAIN SELECT * FROM audit.audit_log WHERE action = 'document.scan-infected' "
                             + "ORDER BY occurred_at DESC LIMIT 50", String.class));
-            assertThat(plan).contains("audit_log_action_idx");
+            // audit_log is partitioned by month (#189): the planner uses the per-partition child of the parent
+            // (action, occurred_at) index, named "<partition>_action_occurred_at_idx".
+            assertThat(plan).contains("_action_occurred_at_idx");
         } finally {
             jdbc.execute("SET enable_seqscan = on");
         }
