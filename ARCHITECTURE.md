@@ -37,7 +37,7 @@ How the Diligence Platform is structured and how its parts interact. Requirement
 |---------|-----------|------------------------|
 | Web UI | Next.js 16 (App Router), React 19, TypeScript, Ant Design 6, next-intl (id/en) | `apps/frontend` |
 | Web authentication | Backend-for-frontend: openid-client (code + PKCE), Redis session store, iron-session cookie | `apps/frontend/src/lib/auth` |
-| API | Spring Boot 4.1 (Java 21), REST, OpenAPI 3 via springdoc | `apps/backend` |
+| API | Spring Boot 4.2 (Java 21), REST, OpenAPI 3 via springdoc | `apps/backend` |
 | Module boundaries | Spring Modulith (verified by `ModularityTests`) | `apps/backend/src/main/java/.../<module>/package-info.java` |
 | Relational data | PostgreSQL 17, Hibernate (validate only), Flyway, row-level security | `database/migrations`, `application.yml` |
 | Cache / sessions | Redis (Valkey in AWS) | `application.yml`, `REDIS_URL` |
@@ -66,8 +66,8 @@ anything under `internal` is private, and `ModularityTests` fails the build on v
 |--------|-----|---------------|--------|
 | `shared` | — | Shared kernel (open): problem details, paging, API paths, `AuditableEvent` | ✅ |
 | `security` | ADM-02, Bab 3 | JWT validation, Keycloak role mapping, `Role`, `CurrentUserProvider`, RLS transaction context | ✅ |
-| `admin` | ADM-01 | Organizations, user accounts, groups, invitations; Keycloak Admin API adapter; `/api/v1/me` | ✅ sprint 1–2 |
-| `audit` | ADM-03, ADM-04 | Append-only audit log fed by every `AuditableEvent`; search API | ✅ sprint 1–2 |
+| `admin` | ADM-01 | Organizations, user accounts, groups, invitations; Keycloak Admin API adapter; `/api/v1/me`; data-subject export/erasure across modules (UU PDP, #188) | ✅ sprint 1–2 |
+| `audit` | ADM-03, ADM-04 | Append-only audit log fed by every `AuditableEvent`; search API; month-partitioned with an enforced retention (#189) | ✅ sprint 1–2 |
 | `notification` | ADM-05, REQ-04 | `Notifier` API: in-app inbox and e-mail per user preference; SMTP adapter | ✅ sprint 9–10 |
 | `project` | PRJ | Projects, members, workstreams, templates, dashboards | ✅ sprint 3–4 |
 | `dataroom` | DOC | Folder tree with per-folder grants, uploads, versions, duplicates; watermarked preview, download control, search | ✅ sprint 5–8 |
@@ -132,7 +132,10 @@ Enforcement is layered so a UI bug cannot leak data:
    `identityTablesFollowTheProjectsAUserBelongsTo` prove it. `V202611251000` also enforces RLS on `dr.ingestion_job`
    and `dr.document_search_index`.
 4. **Audit**: `audit.audit_log` accepts only INSERT/SELECT from the runtime role and triggers reject UPDATE, DELETE
-   and TRUNCATE for everyone.
+   and TRUNCATE for everyone. It is partitioned by month, and a privileged, self-auditing job drops whole expired
+   partitions (`diligence.audit.retention`, default 3 years, #189), so retention is enforced without weakening the
+   append-only guarantee. Internal analysts limited to a subset of a project's workstreams are also bound to those
+   workstreams for document annotations and extracted clauses at the database (#278), not only in the service layer.
 
 ## 5. Authentication flows
 
@@ -316,7 +319,8 @@ Data residency (UU PDP), single-server early-scale deployment, and the AWS Jakar
 [ADR-0003](docs/adr/0003-hosting-and-data-residency.md),
 [ADR-0011](docs/adr/0011-lean-architecture-simplification.md), and
 [ADR-0012](docs/adr/0012-single-server-docker-compose-production.md). Migrations run at backend startup (Flyway advisory
-lock) and must be backward compatible with the previous release.
+lock) and must be backward compatible with the previous release. The UU PDP compliance register — record of processing
+activities, DPIA, subprocessor list and retention schedule — lives in [docs/governance](docs/governance/README.md).
 
 ## 13. Integration boundaries
 

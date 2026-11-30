@@ -15,9 +15,10 @@ see [docs/prd](docs/prd/README.md) for the summary and traceability matrix.
 > duplicate detection, and rule-based key-clause extraction; request list with waves, target delivery, Excel
 > import/export, PDF export, notifications, and daily reminders; findings with configurable risk matrix, source
 > citations, four-eyes review, partner release, remediation tracking, and finding library; Q&A with approval; Word/PDF
-> reports with tiered approval and PPTX/XLSX exports; retention/purge, outbound webhooks, and the lean AWS/PostgreSQL
-> architecture ([ADR-0011](docs/adr/0011-lean-architecture-simplification.md)). Remaining go-live gates: business-run
-> external penetration test, UAT sign-off, and first backup/restore test.
+> reports with tiered approval and PPTX/XLSX exports; retention/purge, audit-log month-partition retention,
+> data-subject export/erasure and the UU PDP compliance register, outbound webhooks, and the lean AWS/PostgreSQL
+> architecture ([ADR-0011](docs/adr/0011-lean-architecture-simplification.md)). Remaining go-live gates (owner/legal,
+> not code): business-run external penetration test, UAT sign-off, and the production-scale backup/restore test.
 
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Security policy: [SECURITY.md](SECURITY.md)
@@ -46,6 +47,7 @@ see [docs/prd](docs/prd/README.md) for the summary and traceability matrix.
 │   ├── adr/                Architecture Decision Records
 │   ├── api/                API guidelines and OpenAPI workflow
 │   ├── guides/             User guides per role and the training plan
+│   ├── governance/         UU PDP compliance register (RoPA, DPIA, subprocessors, retention)
 │   ├── runbooks/           Operational runbooks
 │   ├── security/           Penetration test scope and findings, client addresses
 │   ├── uat/                User acceptance test plan and scenarios
