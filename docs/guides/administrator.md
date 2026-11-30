@@ -49,6 +49,25 @@ projects while it is inactive. Reactivating it does not restore access: add the 
 - A user who lost their phone: reset the authenticator in Keycloak (realm *diligence* → Users → Credentials) after
   verifying their identity out of band.
 
+## Personal data requests (UU PDP)
+
+When a person exercises their rights under UU PDP No. 27/2022, a Super Admin handles it from the user's record. Both
+actions need a recent sign-in with two-factor authentication (step-up) and are written to the audit log
+(`pdp.data-exported`, `pdp.data-erased`).
+
+- **Export** (right of access, `GET /api/v1/admin/users/{id}/personal-data`): returns, as JSON, every piece of
+  personal data the platform holds about the user — their account and invitations, in-app notifications, recorded time
+  entries, authored document annotations and their entries in the audit trail. Hand the file to the requester.
+- **Erasure / rectification** (`POST /api/v1/admin/users/{id}/erasure`): deletes the identity in Keycloak and
+  pseudonymises the account (the e-mail becomes `erased-<id>@erased.invalid`, the name becomes *Erased user*, the
+  account is disabled), deletes notifications, and scrubs the author name on their annotations. The response reports
+  how many records each module changed.
+- **What is kept.** Records held under a legal basis are retained and now point to the pseudonymised user: billing
+  **time entries**, and the **audit log** (immutable; it ages out on its own retention). Confirm with Legal before
+  promising full deletion.
+
+See the compliance register under `docs/governance/` for the processing and retention details.
+
 ## Groups
 
 **Groups** collect users, for example a client's deal team or an internal practice group. **Edit members** to change

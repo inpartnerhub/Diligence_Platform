@@ -153,4 +153,42 @@ public final class AdminEvents {
             return userId.toString();
         }
     }
+
+    /** A Super Admin exported all personal data the platform holds about a user (UU PDP access right, #188). */
+    public record PersonalDataExported(UUID subjectId, RequestMetadata requestMetadata) implements AuditableEvent {
+
+        @Override
+        public String auditAction() {
+            return "pdp.data-exported";
+        }
+
+        @Override
+        public String auditObjectType() {
+            return "user";
+        }
+
+        @Override
+        public String auditObjectId() {
+            return subjectId.toString();
+        }
+    }
+
+    /** A Super Admin erased or pseudonymised a user's personal data where no legal retention applies (#188). */
+    public record PersonalDataErased(UUID subjectId, RequestMetadata requestMetadata) implements AuditableEvent {
+
+        @Override
+        public String auditAction() {
+            return "pdp.data-erased";
+        }
+
+        @Override
+        public String auditObjectType() {
+            return "user";
+        }
+
+        @Override
+        public String auditObjectId() {
+            return subjectId.toString();
+        }
+    }
 }
