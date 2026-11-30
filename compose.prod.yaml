@@ -131,6 +131,10 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME: https://${AUTH_DOMAIN:?set AUTH_DOMAIN in .env.prod}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Per-environment redirect/post-logout URIs and web origin for the diligence-web client (#169, ADR-0009): the
+      # realm uses ${DILIGENCE_WEB_BASE_URL:http://localhost:3000} placeholders, resolved here from APP_DOMAIN so
+      # staging/prod never import localhost URIs (Keycloak would otherwise reject the real sign-in redirect).
+      DILIGENCE_WEB_BASE_URL: https://${APP_DOMAIN:?set APP_DOMAIN in .env.prod}
     depends_on:
       postgres: { condition: service_healthy }
     # Loopback only for break-glass /admin access over SSH tunnel (ssh -L 8180:127.0.0.1:8180).

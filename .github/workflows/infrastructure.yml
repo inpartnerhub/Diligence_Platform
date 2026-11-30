@@ -83,6 +83,27 @@ jobs:
             [ "$(docker compose -f compose.prod.yaml --env-file .env.prod.example --profile processing config --format json | jq -r ".services.clamav.environment.CLAMD_CONF_$key")" = yes ] \
               || { echo "::error::compose.prod.yaml must set CLAMD_CONF_$key: yes"; exit 1; }
           done
+      - name: Keycloak redirect URIs are per-environment, never localhost in staging/prod (#169, ADR-0009)
+        run: |
+          # Every diligence-web redirect/post-logout URI and web origin must be parameterized with the
+          # ${DILIGENCE_WEB_BASE_URL:...} placeholder, so a bare localhost value can never be imported into staging/prod.
+          bare=$(jq -r '.clients[] | select(.clientId=="diligence-web")
+            | (.redirectUris + .webOrigins + [.attributes["post.logout.redirect.uris"]])[]
+            | select(startswith("${DILIGENCE_WEB_BASE_URL") | not)' infrastructure/docker/keycloak/diligence-realm.json)
+          if [ -n "$bare" ]; then
+            echo "::error::diligence-web URIs must use \${DILIGENCE_WEB_BASE_URL:...}; found bare: $bare"; exit 1
+          fi
+          # The value compose.prod resolves it to (from APP_DOMAIN) must be an https origin, not localhost.
+          url=$(docker compose -f compose.prod.yaml --env-file .env.prod.example config --format json \
+            | jq -r '.services.keycloak.environment.DILIGENCE_WEB_BASE_URL')
+          echo "compose.prod DILIGENCE_WEB_BASE_URL=$url"
+          case "$url" in
+            https://*) ;;
+            *) echo "::error::compose.prod DILIGENCE_WEB_BASE_URL must be an https origin"; exit 1;;
+          esac
+          if echo "$url" | grep -qiE 'localhost|127\.0\.0\.1'; then
+            echo "::error::compose.prod DILIGENCE_WEB_BASE_URL resolves to localhost"; exit 1
+          fi
 
   alert-rules:
     runs-on: ubuntu-latest
