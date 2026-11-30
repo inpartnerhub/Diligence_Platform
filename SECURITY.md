@@ -42,7 +42,11 @@ Only the latest release deployed from `main` receives security fixes.
 ## Compliance and data governance (PRD 10.2)
 
 - **UU No. 27/2022 (PDP)**: processing basis, data subject rights, incident notification and the data protection
-  officer are mapped in the compliance register (owner: Security Officer). Launch hosting is standardized on AWS
+  officer are mapped in the compliance register at [docs/governance](docs/governance/README.md) (owner: Security
+  Officer) — the [record of processing activities](docs/governance/record-of-processing-activities.md) (#185),
+  [DPIA](docs/governance/data-protection-impact-assessment.md) (#186),
+  [subprocessor register](docs/governance/subprocessors.md) (#187) and [retention schedule](docs/governance/retention.md)
+  (#189); values awaiting Legal/Security Officer sign-off are marked as such. Launch hosting is standardized on AWS
   `ap-southeast-3` (Jakarta) per [ADR-0011](docs/adr/0011-lean-architecture-simplification.md); Legal subprocessor
   and transfer-basis questions in [ADR-0003](docs/adr/0003-hosting-and-data-residency.md) remain tracked.
 - **Retention**: project data is deleted after closure per client agreement (ADM-06): when an archived project passes
