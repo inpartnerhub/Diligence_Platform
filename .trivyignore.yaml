@@ -45,3 +45,10 @@ vulnerabilities:
       serialization deserialization on untrusted streams. Remove once upstream Keycloak ships Guava >= 33.7.2.
       Review by 2026-12-31 (or sooner if a Keycloak release with Guava >= 33.7.2 is available): re-confirm the
       no-untrusted-deserialization assumption with the security officer and bump Keycloak rather than extend silently.
+  - id: CVE-2026-91403
+    statement: >-
+      OpenJDK (java-21-openjdk-headless) in the Red Hat UBI 9 base of quay.io/keycloak/keycloak:26.8.2. Red Hat marks
+      this "will_not_fix": it distrusts eMudhra intermediate CA certificates in the default trust store. Keycloak's
+      TLS and OIDC trust chains for this deployment do not rely on eMudhra-issued certificates, so the distrust has no
+      impact. No fixed package is available to bump to. Remove once Red Hat ships a fix for CVE-2026-91403; re-confirm
+      with the security officer by 2026-12-31 that no eMudhra CA is in use.
