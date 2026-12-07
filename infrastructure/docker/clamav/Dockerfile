@@ -1,7 +1,7 @@
 # ClamAV for the processing namespace (#92), rebuilt into GHCR (the only trusted registry, .trivy/data) and scanned
 # by the Processing images workflow. The clamav user moves above UID 10000 (Trivy KSV-0020/0021); the Kubernetes
 # manifest runs freshclam and clamd directly as that user, without the image's root /init.
-FROM clamav/clamav-debian:1.5.5@sha256:85f35b3eee903dbd96c5ca250c5aa13d230d97987c0f876f7d46f001f9414239
+FROM clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
 
 RUN apt-get update \
     && apt-get -y upgrade \
