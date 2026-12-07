@@ -1,7 +1,10 @@
 {
   "app": {
-    "name": "Diligence Platform",
-    "tagline": "Due diligence workspace"
+    "name": "InPartner Diligence",
+    "brand": "InPartner",
+    "product": "Due Diligence",
+    "tagline": "InPartner due diligence workspace",
+    "confidential": "Confidential Workspace"
   },
   "nav": {
     "projects": "Projects",

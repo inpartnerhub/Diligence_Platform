@@ -7,6 +7,7 @@ ENV KC_HEALTH_ENABLED=true
 ENV KC_METRICS_ENABLED=true
 
 COPY password-blacklists /opt/keycloak/data/password-blacklists
+COPY themes /opt/keycloak/themes
 RUN /opt/keycloak/bin/kc.sh build
 
 FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
@@ -14,6 +15,7 @@ FROM quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7
 USER root
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 COPY password-blacklists /opt/keycloak/data/password-blacklists
+COPY themes /opt/keycloak/themes
 RUN chown -R 10102:10102 /opt/keycloak
 
 USER 10102:10102
