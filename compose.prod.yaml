@@ -283,6 +283,9 @@ services:
       CLAMD_CONF_AlertExceedsMax: "yes"
       CLAMD_CONF_AlertEncryptedArchive: "yes"
       CLAMD_CONF_AlertEncryptedDoc: "no"
+      # Reload signatures in place so memory stays at one copy (~1 GiB) instead of doubling to ~2 GiB during the daily
+      # freshclam reload — matches infrastructure/kubernetes/processing/clamav.yaml and keeps headroom under mem_limit.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
     volumes:
       - clamav-data:/var/lib/clamav
     networks: [internal]
