@@ -50,6 +50,12 @@ jobs:
           cache-from: type=gha,scope=${{ inputs.image-name }}
           cache-to: type=gha,mode=max,scope=${{ inputs.image-name }}
           secrets: ${{ secrets.SENTRY_AUTH_TOKEN != '' && format('sentry_auth_token={0}', secrets.SENTRY_AUTH_TOKEN) || '' }}
+      # CI-05: Trivy gates *before* the push — a CRITICAL/HIGH finding (exit-code 1) stops the image ever reaching
+      # GHCR. We deliberately scan the loaded `:scan` image rather than re-scanning the pushed digest afterwards:
+      # scanning post-push would publish a vulnerable image before the gate could fail, and the `:scan` build and the
+      # pushed build come from the same buildx cache and single platform, so they are byte-identical. `ignore-unfixed`
+      # stays true so a CVE with no released fix (which a rebuild cannot resolve) does not block releases; pin or
+      # suppress those in .trivyignore.yaml instead.
       - name: Vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
