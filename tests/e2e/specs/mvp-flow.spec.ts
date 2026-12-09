@@ -91,6 +91,9 @@ test("2 · the target uploads the deed and reports the item delivered", async ({
 test("3 · the analyst records a rated finding citing the delivered deed and submits it", async ({
   browser,
 }) => {
+  // The deed only becomes citable once the ingestion pipeline (ClamAV scan, then enrichment) has processed it. On a
+  // loaded CI runner the whole stack shares two cores, so allow well beyond the default 120s test budget.
+  test.setTimeout(240_000);
   const page = await as(browser, "analyst");
   await page.goto(project("/findings"));
   await page.getByRole("button", { name: label("findings.newFinding") }).click();
@@ -117,7 +120,7 @@ test("3 · the analyst records a rated finding citing the delivered deed and sub
     await page.locator(".ant-select-item-option").filter({ hasText: "deed-of-establishment.pdf" }).click({
       timeout: 3_000,
     });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 150_000 });
   await drawer(page).getByPlaceholder(label("findings.pageReference")).fill("1");
   await action(page, "findings.link").click();
   await toast(page, "findings.linked");
