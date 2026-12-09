@@ -29,6 +29,10 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | Medium | 5 | 4 | 4 | — |
 | Low/Info | 4 | — | 5 | — |
 
+> Counts above are the original audit snapshot. **Update 2026-12-10 (working-tree, not yet merged):** SEC-04, BE-05 and
+> INF-06 are now **Fixed**, and CI-07 is **partially fixed** — so the live Deferred-in-repo set is effectively SEC-01,
+> CI-05, CI-08 (+ the `verification-metadata.xml` half of CI-07). See the per-finding rows below for details.
+
 ## Findings & status
 
 | ID | Title | Severity | Status |
@@ -41,7 +45,7 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | BE-03 | K8s readiness probe didn't gate on DB health | High | **Fixed** |
 | FE-01 | No React error boundary (built-in error page breaks CSP) | High | **Fixed** |
 | SEC-01 | compose containers lack read-only rootfs / cap-drop / non-root | High | Deferred-in-repo |
-| SEC-04 | Single-server backend logs in as DB owner; no `FORCE ROW LEVEL SECURITY` backstop | Medium→High | Deferred-in-repo |
+| SEC-04 | Single-server backend logged in as DB owner (RLS backstop missing) | Medium→High | **Fixed** (working-tree 2026-12-10): dedicated non-owner `diligence_app` login role |
 | CI-02 | Deploy not gated on commit CI status; no `cosign verify` | High | Ops/Process |
 | CI-03 | Image signatures produced but never verified at admission (Kyverno opt-in) | High | Ops/Process |
 | CI-04 | Single-server mode has no supply-chain pipeline | High | Ops/Process |
@@ -53,12 +57,12 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | INF-05 | Prometheus `external_labels: environment: local` leaks into prod | Low | **Fixed** |
 | CI-05 | Trivy scans the `:scan` build, not the pushed image; `ignore-unfixed` | Medium | Deferred-in-repo |
 | CI-06 | Trivy-ignored Guava CVE not time-boxed | Medium | **Fixed** (review date added) |
-| CI-07 | No Gradle dependency verification / wrapper checksum | Medium | Deferred-in-repo |
+| CI-07 | No Gradle dependency verification / wrapper checksum | Medium | **Partially fixed** (working-tree): wrapper `distributionSha256Sum` added; `verification-metadata.xml` still deferred |
 | CI-08 | Playwright e2e suite never runs in CI | Medium | Deferred-in-repo |
-| BE-05 | No correlation/trace ID in structured logs | Medium | Deferred-in-repo |
+| BE-05 | No correlation/trace ID in structured logs | Medium | **Fixed** (working-tree 2026-12-10): `RequestIdFilter` |
 | OPS-04 | ingestion-queue runbook contradicts single-server model | Medium | **Fixed** |
 | OPS-05 | Alert rules fire into nothing (no Alertmanager/Grafana in compose) | Medium | Ops/Process |
-| INF-06 | App base images tag-pinned, not digest-pinned | Low | Deferred-in-repo |
+| INF-06 | App base images tag-pinned, not digest-pinned | Low | **Fixed** (working-tree 2026-12-10): digest-pinned |
 | BE-06 | Webhook delivery retries permanent 4xx responses | Low | **Fixed** |
 | FE-02 | HSTS downgraded at the Caddy edge (shorter max-age, no preload) | Low | **Fixed** |
 | OPS-06 | `DB_POOL_SIZE` default wrong in slow-api runbook | Low | **Fixed** |
@@ -133,36 +137,36 @@ Harden `postgres`/`redis`/`keycloak`/`caddy` **separately and after testing** �
 specific caps (CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER), so a blanket `cap_drop:[ALL]` will break them. Validate
 with `docker compose up` on a staging host before merging.
 
-### SEC-04 — RLS backstop for single-server
-In single-server mode the runtime logs in as the DB owner and relies on the app's per-transaction `SET LOCAL ROLE
-diligence_app`. Add a DB-level backstop so a missed role switch can't bypass RLS. **Simplest:** a new migration
-forcing RLS on the policy-protected tables:
-```sql
-DO $$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY[
-    'prj.project','prj.workstream','prj.project_member','req.request_item','req.request_item_document',
-    'dr.folder','dr.document','dr.document_version','fnd.finding','fnd.finding_document','fnd.finding_question',
-    'qna.question','rpt.report','rpt.report_finding'] LOOP   -- plus the adm.* tables from V202611130900
-    EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', t);
-  END LOOP;
-END $$;
-```
-**Run `./gradlew integrationTest` before merging:** this is harmless in normal flow (the app always switches role) but
-will now also apply RLS to any test fixture or future migration that INSERTs as the owner. **Stronger alternative:**
-provision a dedicated non-owner login role as the single-server runtime credential (mirroring K8s #177) and reserve the
-owner credential for Flyway.
+### SEC-04 — RLS backstop for single-server — RESOLVED (working-tree 2026-12-10)
+Resolved with the **non-owner login role** (the "stronger alternative" below), **not** `FORCE ROW LEVEL SECURITY`. The
+single server now mirrors the AWS/K8s model (#177): the backend's runtime credential is a dedicated non-owner,
+non-superuser login role `diligence_app` (`APP_DB_USER`/`APP_DB_PASSWORD`, created on a fresh volume by
+`infrastructure/docker/postgres/init-app-role.sh`), while Flyway keeps the owner credential
+(`FLYWAY_USERNAME`/`FLYWAY_PASSWORD`). Because the runtime role owns nothing and is not a superuser, RLS always applies
+to it — even on a path that skips `SET LOCAL ROLE`.
+
+`FORCE ROW LEVEL SECURITY` was **deliberately rejected** (see [ADR-0004](adr/0004-row-level-security.md)): it would
+subject the owner — and therefore the SECURITY DEFINER helper functions that read memberships as the owner
+(`prj.has_project_role`, `fnd.recompute_risk_levels`, `qna.next_question_number`, …) — to the policies they implement,
+causing recursion on `prj.project_member` and silently skipped rows in owner-run data migrations.
+
+Verified 2026-12-10 against a throwaway `postgres:17` + the locally built backend image: `diligence_app` is
+`login=t, super=f, bypassrls=f`; V1's `CREATE ROLE … NOLOGIN` does **not** clobber the login role; the backend boots
+(Flyway migrates as owner, app connects as `diligence_app`); default-privilege grants reach migration-created tables;
+and `diligence_app` is denied DDL. **Existing volumes** need a one-time
+`ALTER ROLE diligence_app WITH LOGIN PASSWORD …` (see [deployment-single-server.md](deployment-single-server.md) §7).
 
 ### Other deferred-in-repo
 - **CI-05** — scan the pushed image by digest (`steps.push.outputs.digest`) rather than the `:scan` build, and
   reconsider `ignore-unfixed: true` for the image gate.
-- **CI-07** — add Gradle dependency verification (`verification-metadata.xml`) and a `distributionSha256Sum` to
-  `gradle-wrapper.properties`.
+- **CI-07** — *(partially done, working-tree)* `distributionSha256Sum` added to `gradle-wrapper.properties`; Gradle
+  dependency verification (`verification-metadata.xml`) still deferred (generate with `./gradlew --write-verification-metadata`).
 - **CI-08** — add a PR (or pre-deploy) job that runs the committed Playwright suite against a compose-up stack; the
   DAST workflow already shows the pattern.
-- **BE-05** — add a high-precedence `OncePerRequestFilter` that reads/generates `X-Request-Id` (and `traceparent`),
-  puts it in MDC, echoes it on the response, and include the key in the ECS log format.
-- **INF-06** — digest-pin the `node:22-alpine` and `eclipse-temurin:21` base images (as already done for the infra
-  images).
+- **BE-05** — *(done, working-tree)* `RequestIdFilter` reads/generates `X-Request-Id` (and parses `traceparent`),
+  puts them in MDC (emitted by the ECS console format), and echoes `X-Request-Id` on the response.
+- **INF-06** — *(done, working-tree)* `node:22-alpine` and `eclipse-temurin:21-{jdk,jre}-noble` base images are now
+  digest-pinned (as the infra images already were).
 
 ## Ops / Process (not code)
 
