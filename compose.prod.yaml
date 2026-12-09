@@ -157,6 +157,13 @@ services:
     <<: *hardening
     image: ghcr.io/inpartnerhub/diligence-backend:${IMAGE_TAG:-main}
     mem_limit: ${BACKEND_MEM_LIMIT:-1024m}
+    # SEC-01: read-only root filesystem + drop all Linux capabilities. The JVM runs as non-root (uid 10001) and needs
+    # no capabilities; the only writable path is java.io.tmpdir (Tomcat spools multipart uploads and PDFBox/POI write
+    # temp files there), kept on a disk-backed named volume rather than tmpfs so large uploads don't consume RAM.
+    read_only: true
+    cap_drop: [ALL]
+    volumes:
+      - backend-tmp:/tmp
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -222,6 +229,13 @@ services:
     <<: *hardening
     image: ghcr.io/inpartnerhub/diligence-frontend:${IMAGE_TAG:-main}
     mem_limit: ${FRONTEND_MEM_LIMIT:-384m}
+    # SEC-01: read-only root filesystem + drop all Linux capabilities. The Next.js standalone server runs as non-root
+    # (uid 10001) and needs no capabilities; its only writes are small ephemeral temp/cache, served from tmpfs.
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:size=64m
+      - /app/.next/cache:size=64m,uid=10001,gid=10001
     depends_on:
       backend: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -337,6 +351,7 @@ volumes:
   caddy-config:
   postgres-data:
   redis-data:
+  backend-tmp:   # SEC-01: writable java.io.tmpdir for the read-only backend container
   object-storage-data:
   clamav-data:
   prometheus-data:

@@ -30,8 +30,9 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | Low/Info | 4 | — | 5 | — |
 
 > Counts above are the original audit snapshot. **Update 2026-12-10 (working-tree, not yet merged):** SEC-04, BE-05 and
-> INF-06 are now **Fixed**, and CI-07 is **partially fixed** — so the live Deferred-in-repo set is effectively SEC-01,
-> CI-05, CI-08 (+ the `verification-metadata.xml` half of CI-07). See the per-finding rows below for details.
+> INF-06 are now **Fixed**, and CI-07 is **partially fixed**. SEC-01 is **Fixed for the app containers** (backend,
+> frontend); only its stateful/root services remain. So the live Deferred-in-repo set is effectively CI-05, CI-08
+> (+ the `verification-metadata.xml` half of CI-07 and SEC-01's stateful services). See the per-finding rows below.
 
 ## Findings & status
 
@@ -44,7 +45,7 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | BE-02 | No DB `statement_timeout` / `idle_in_transaction_session_timeout` | High | **Fixed** |
 | BE-03 | K8s readiness probe didn't gate on DB health | High | **Fixed** |
 | FE-01 | No React error boundary (built-in error page breaks CSP) | High | **Fixed** |
-| SEC-01 | compose containers lack read-only rootfs / cap-drop / non-root | High | Deferred-in-repo |
+| SEC-01 | compose app containers lack read-only rootfs / cap-drop | High | **Fixed** (working-tree): backend + frontend hardened; stateful/root services left as-is |
 | SEC-04 | Single-server backend logged in as DB owner (RLS backstop missing) | Medium→High | **Fixed** (working-tree 2026-12-10): dedicated non-owner `diligence_app` login role |
 | CI-02 | Deploy not gated on commit CI status; no `cosign verify` | High | Ops/Process |
 | CI-03 | Image signatures produced but never verified at admission (Kyverno opt-in) | High | Ops/Process |
@@ -116,7 +117,13 @@ localized and will be built by `backend.yml` CI.
 These are real fixes, withheld only because they can't be validated in this environment and the downside of shipping
 them unverified (a broken migration or a container that won't boot) would be worse than documenting them precisely.
 
-### SEC-01 — compose container hardening
+### SEC-01 — compose container hardening — DONE for app containers (working-tree, verified)
+Implemented for `backend` and `frontend` exactly as below, and verified by rebuilding both images and booting them with
+`--read-only --cap-drop ALL`: the backend runs Flyway (35 migrations) and reaches `Started DiligenceApplication`; the
+frontend boots and serves `/api/health` (200) and `/` (307) with no read-only-filesystem errors. The stateful /
+root-entrypoint services (postgres, redis, keycloak, caddy) are intentionally left as-is — they need specific
+capabilities and writable data paths.
+
 The app images already run this exact profile under Kubernetes (`readOnlyRootFilesystem`, `drop:[ALL]`, non-root
 10001). Port it to compose for `backend` and `frontend`, using a **disk-backed** writable mount for the backend's
 `/tmp` (it buffers up to `HTTP_MAX_CONCURRENT_UPLOADS × 100 MB`; a `tmpfs` there would consume the RAM budget):
