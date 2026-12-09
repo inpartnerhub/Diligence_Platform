@@ -165,7 +165,7 @@ and `diligence_app` is denied DDL. **Existing volumes** need a one-time
 `ALTER ROLE diligence_app WITH LOGIN PASSWORD …` (see [deployment-single-server.md](deployment-single-server.md) §7).
 
 ### Other deferred-in-repo
-- **CI-05** — *(resolved as won't-reorder, documented in `container-image.yml`)* Trivy already gates **before** the
+- **CI-05** — *(resolved as won't-reorder, documented here)* Trivy already gates **before** the
   push (exit-code 1 stops a vulnerable image reaching GHCR); the `:scan` build and the pushed build come from the same
   buildx cache and single platform, so they are byte-identical — scanning the pushed digest afterwards would only
   publish-then-fail. `ignore-unfixed: true` is kept on purpose so CVEs with no released fix don't block releases.
