@@ -32,8 +32,9 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 > Counts above are the original audit snapshot. **Update 2026-12-10 (working-tree, not yet merged):** SEC-04, BE-05 and
 > INF-06 are now **Fixed**, and CI-07 is **partially fixed**. SEC-01 is **Fixed for the app containers** (backend,
 > frontend); only its stateful/root services remain. CI-05 is resolved as won't-reorder (the scan already gates before
-> push). An E2E (Playwright) CI workflow addresses CI-08. So the live Deferred-in-repo set is effectively the
-> `verification-metadata.xml` half of CI-07 and SEC-01's stateful services. See the per-finding rows below.
+> push). CI-08 stays deferred — a Playwright CI workflow was prototyped but the full stack starves a 2-core runner, so
+> it needs a larger runner (the `mvp-flow` retry-safety fix it surfaced is kept). So the live Deferred-in-repo set is
+> effectively CI-08, the `verification-metadata.xml` half of CI-07, and SEC-01's stateful services. See the per-finding rows below.
 
 ## Findings & status
 
@@ -60,7 +61,7 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | CI-05 | Trivy scans the `:scan` build, not the pushed image; `ignore-unfixed` | Medium | **Won't-reorder (documented)**: scanning the loaded image gates *before* push; `:scan` is byte-identical to the pushed build |
 | CI-06 | Trivy-ignored Guava CVE not time-boxed | Medium | **Fixed** (review date added) |
 | CI-07 | No Gradle dependency verification / wrapper checksum | Medium | **Partially fixed** (working-tree): wrapper `distributionSha256Sum` added; `verification-metadata.xml` still deferred |
-| CI-08 | Playwright e2e suite never runs in CI | Medium | **Addressed** (working-tree): `.github/workflows/e2e.yml`, pending CI validation |
+| CI-08 | Playwright e2e suite never runs in CI | Medium | **Deferred**: workflow prototyped; full-stack e2e needs a larger CI runner (2-core starves the stack). `mvp-flow` retry-safety fix landed |
 | BE-05 | No correlation/trace ID in structured logs | Medium | **Fixed** (working-tree 2026-12-10): `RequestIdFilter` |
 | OPS-04 | ingestion-queue runbook contradicts single-server model | Medium | **Fixed** |
 | OPS-05 | Alert rules fire into nothing (no Alertmanager/Grafana in compose) | Medium | Ops/Process |
@@ -171,9 +172,14 @@ and `diligence_app` is denied DDL. **Existing volumes** need a one-time
   publish-then-fail. `ignore-unfixed: true` is kept on purpose so CVEs with no released fix don't block releases.
 - **CI-07** — *(partially done, working-tree)* `distributionSha256Sum` added to `gradle-wrapper.properties`; Gradle
   dependency verification (`verification-metadata.xml`) still deferred (generate with `./gradlew --write-verification-metadata`).
-- **CI-08** — *(addressed, working-tree)* `.github/workflows/e2e.yml` runs the committed Playwright suite against a
-  `--profile app` compose-up stack (bootstraps the Keycloak users, seeds project E2E-001), modelled on the DAST
-  workflow. Pending first green CI run.
+- **CI-08** — *(deferred: needs a larger CI runner)* A Playwright-in-CI workflow was prototyped and run against a
+  `--profile app` compose-up stack; it booted the stack, bootstrapped the users and seeded E2E-001, and surfaced a
+  real, now-fixed test bug (the ordered `mvp-flow` was not retry-safe — it mutates state but globalSetup seeds once per
+  run, so a retry replayed step 1 against released state; `mvp-flow.spec.ts` now re-seeds in `beforeAll`, which reruns
+  on each serial-group retry). But the whole stack (Keycloak, backend, ClamAV ~1 GiB, Tika, Gotenberg) plus the
+  Playwright browser starves a standard 2-core GitHub runner, so ingestion-dependent steps (upload, malware-scan →
+  citable) and even light steps time out intermittently. Reliable green needs a larger runner (or a slimmer e2e
+  profile). The retry-safety fix to `mvp-flow.spec.ts` is kept; the workflow is tracked as a follow-up.
 - **BE-05** — *(done, working-tree)* `RequestIdFilter` reads/generates `X-Request-Id` (and parses `traceparent`),
   puts them in MDC (emitted by the ECS console format), and echoes `X-Request-Id` on the response.
 - **INF-06** — *(done, working-tree)* `node:22-alpine` and `eclipse-temurin:21-{jdk,jre}-noble` base images are now
