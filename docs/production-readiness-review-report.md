@@ -31,8 +31,10 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 
 > Counts above are the original audit snapshot. **Update 2026-12-10 (working-tree, not yet merged):** SEC-04, BE-05 and
 > INF-06 are now **Fixed**, and CI-07 is **partially fixed**. SEC-01 is **Fixed for the app containers** (backend,
-> frontend); only its stateful/root services remain. So the live Deferred-in-repo set is effectively CI-05, CI-08
-> (+ the `verification-metadata.xml` half of CI-07 and SEC-01's stateful services). See the per-finding rows below.
+> frontend); only its stateful/root services remain. CI-05 is resolved as won't-reorder (the scan already gates before
+> push). CI-08 stays deferred — a Playwright CI workflow was prototyped but the full stack starves a 2-core runner, so
+> it needs a larger runner (the `mvp-flow` retry-safety fix it surfaced is kept). So the live Deferred-in-repo set is
+> effectively CI-08, the `verification-metadata.xml` half of CI-07, and SEC-01's stateful services. See the per-finding rows below.
 
 ## Findings & status
 
@@ -56,10 +58,10 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | SEC-02 / INF-03 | Prod images default to mutable `:main` tag | Medium | **Fixed** (`.env.prod.example` placeholder) |
 | INF-04 | No CPU/pids limits | Medium | **Fixed** (`pids_limit`; CPU documented as tunable) |
 | INF-05 | Prometheus `external_labels: environment: local` leaks into prod | Low | **Fixed** |
-| CI-05 | Trivy scans the `:scan` build, not the pushed image; `ignore-unfixed` | Medium | Deferred-in-repo |
+| CI-05 | Trivy scans the `:scan` build, not the pushed image; `ignore-unfixed` | Medium | **Won't-reorder (documented)**: scanning the loaded image gates *before* push; `:scan` is byte-identical to the pushed build |
 | CI-06 | Trivy-ignored Guava CVE not time-boxed | Medium | **Fixed** (review date added) |
 | CI-07 | No Gradle dependency verification / wrapper checksum | Medium | **Partially fixed** (working-tree): wrapper `distributionSha256Sum` added; `verification-metadata.xml` still deferred |
-| CI-08 | Playwright e2e suite never runs in CI | Medium | Deferred-in-repo |
+| CI-08 | Playwright e2e suite never runs in CI | Medium | **Deferred**: workflow prototyped; full-stack e2e needs a larger CI runner (2-core starves the stack). `mvp-flow` retry-safety fix landed |
 | BE-05 | No correlation/trace ID in structured logs | Medium | **Fixed** (working-tree 2026-12-10): `RequestIdFilter` |
 | OPS-04 | ingestion-queue runbook contradicts single-server model | Medium | **Fixed** |
 | OPS-05 | Alert rules fire into nothing (no Alertmanager/Grafana in compose) | Medium | Ops/Process |
@@ -164,12 +166,20 @@ and `diligence_app` is denied DDL. **Existing volumes** need a one-time
 `ALTER ROLE diligence_app WITH LOGIN PASSWORD …` (see [deployment-single-server.md](deployment-single-server.md) §7).
 
 ### Other deferred-in-repo
-- **CI-05** — scan the pushed image by digest (`steps.push.outputs.digest`) rather than the `:scan` build, and
-  reconsider `ignore-unfixed: true` for the image gate.
+- **CI-05** — *(resolved as won't-reorder, documented here)* Trivy already gates **before** the
+  push (exit-code 1 stops a vulnerable image reaching GHCR); the `:scan` build and the pushed build come from the same
+  buildx cache and single platform, so they are byte-identical — scanning the pushed digest afterwards would only
+  publish-then-fail. `ignore-unfixed: true` is kept on purpose so CVEs with no released fix don't block releases.
 - **CI-07** — *(partially done, working-tree)* `distributionSha256Sum` added to `gradle-wrapper.properties`; Gradle
   dependency verification (`verification-metadata.xml`) still deferred (generate with `./gradlew --write-verification-metadata`).
-- **CI-08** — add a PR (or pre-deploy) job that runs the committed Playwright suite against a compose-up stack; the
-  DAST workflow already shows the pattern.
+- **CI-08** — *(deferred: needs a larger CI runner)* A Playwright-in-CI workflow was prototyped and run against a
+  `--profile app` compose-up stack; it booted the stack, bootstrapped the users and seeded E2E-001, and surfaced a
+  real, now-fixed test bug (the ordered `mvp-flow` was not retry-safe — it mutates state but globalSetup seeds once per
+  run, so a retry replayed step 1 against released state; `mvp-flow.spec.ts` now re-seeds in `beforeAll`, which reruns
+  on each serial-group retry). But the whole stack (Keycloak, backend, ClamAV ~1 GiB, Tika, Gotenberg) plus the
+  Playwright browser starves a standard 2-core GitHub runner, so ingestion-dependent steps (upload, malware-scan →
+  citable) and even light steps time out intermittently. Reliable green needs a larger runner (or a slimmer e2e
+  profile). The retry-safety fix to `mvp-flow.spec.ts` is kept; the workflow is tracked as a follow-up.
 - **BE-05** — *(done, working-tree)* `RequestIdFilter` reads/generates `X-Request-Id` (and parses `traceparent`),
   puts them in MDC (emitted by the ECS console format), and echoes `X-Request-Id` on the response.
 - **INF-06** — *(done, working-tree)* `node:22-alpine` and `eclipse-temurin:21-{jdk,jre}-noble` base images are now

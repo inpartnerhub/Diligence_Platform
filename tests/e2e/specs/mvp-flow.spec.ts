@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { expect, type Page, test } from "@playwright/test";
@@ -12,6 +13,20 @@ import { as, projectId, resetRateLimits } from "../support/session";
  * approval → report issued to the client. Runs in order on project E2E-001 (tests/e2e/fixtures/seed.sh).
  */
 test.describe.configure({ mode: "serial" });
+// This flow mutates project E2E-001 (releases request items, adds a finding, issues a report). Playwright reruns a
+// failed serial group from the start, but globalSetup seeds only once per run — so a retry would replay step 1 against
+// the already-mutated state ("unreleased items stay internal" then finds the released one) and fail spuriously. Re-seed
+// before each attempt: beforeAll runs again on every serial-group retry, so each attempt starts from a clean fixture
+// (and projectId() picks up the new id). Skipped when the project is managed externally (E2E_SEED=0).
+test.beforeAll(() => {
+  if (process.env.E2E_SEED === "0") return;
+  const seed = fileURLToPath(new URL("../fixtures/seed.sh", import.meta.url));
+  try {
+    process.env.E2E_PROJECT_ID = execFileSync(seed, { encoding: "utf8" }).trim().split("\n").pop();
+  } catch (error) {
+    console.warn(`E2E re-seed before the flow failed: ${(error as Error).message.split("\n")[0]}`);
+  }
+});
 test.beforeEach(async () => {
   await resetRateLimits();
 });
@@ -76,6 +91,9 @@ test("2 · the target uploads the deed and reports the item delivered", async ({
 test("3 · the analyst records a rated finding citing the delivered deed and submits it", async ({
   browser,
 }) => {
+  // The deed only becomes citable once the ingestion pipeline (ClamAV scan, then enrichment) has processed it. On a
+  // loaded CI runner the whole stack shares two cores, so allow well beyond the default 120s test budget.
+  test.setTimeout(240_000);
   const page = await as(browser, "analyst");
   await page.goto(project("/findings"));
   await page.getByRole("button", { name: label("findings.newFinding") }).click();
@@ -102,7 +120,7 @@ test("3 · the analyst records a rated finding citing the delivered deed and sub
     await page.locator(".ant-select-item-option").filter({ hasText: "deed-of-establishment.pdf" }).click({
       timeout: 3_000,
     });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 150_000 });
   await drawer(page).getByPlaceholder(label("findings.pageReference")).fill("1");
   await action(page, "findings.link").click();
   await toast(page, "findings.linked");
