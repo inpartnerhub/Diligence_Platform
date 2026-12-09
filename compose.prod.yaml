@@ -80,9 +80,14 @@ services:
       KEYCLOAK_DB_NAME: ${KEYCLOAK_DB_NAME:-keycloak}
       KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:-keycloak}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env.prod}
+      # Runtime login for the backend (SEC-04): a non-owner role so row-level security always applies. Flyway still
+      # connects as POSTGRES_USER (the owner). Created on fresh volumes by init-app-role.sh.
+      APP_DB_USER: ${APP_DB_USER:-diligence_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.prod}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infrastructure/docker/postgres/init-keycloak-db.sh:/docker-entrypoint-initdb.d/10-keycloak-db.sh:ro
+      - ./infrastructure/docker/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/20-app-role.sh:ro
     healthcheck:
       <<: *healthcheck
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -176,8 +181,12 @@ services:
       HTTP_MAX_CONCURRENT_UPLOADS: ${HTTP_MAX_CONCURRENT_UPLOADS:-2}
       PREVIEW_CACHE_MAX_SIZE: ${PREVIEW_CACHE_MAX_SIZE:-32MB}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-diligence}
-      DB_USERNAME: ${POSTGRES_USER:-diligence}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+      # Runtime login is the non-owner diligence_app role so RLS always applies (SEC-04); Flyway logs in as the
+      # schema owner (POSTGRES_USER) to run migrations. Keep both credentials in sync with .env.prod.
+      DB_USERNAME: ${APP_DB_USER:-diligence_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.prod}
+      FLYWAY_USERNAME: ${POSTGRES_USER:-diligence}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env.prod}
