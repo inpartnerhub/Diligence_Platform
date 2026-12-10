@@ -9,5 +9,5 @@ regexes = ['''change-me[\w.-]*''']
 [[allowlists]]
 description = "Docker Compose environment-variable interpolations (not literal secrets)"
 condition = "AND"
-paths = ['''compose(\.prod)?\.ya?ml''']
+paths = ['''compose(\.[a-z0-9-]+)?\.ya?ml''']
 regexes = ['''\$\{[A-Z0-9_]+(?:[:?][^}]*)?\}''']

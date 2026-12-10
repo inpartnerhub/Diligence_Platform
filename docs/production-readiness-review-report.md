@@ -31,10 +31,10 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 
 > Counts above are the original audit snapshot. **Update 2026-12-10:** SEC-04, BE-05, INF-06, SEC-01 (app
 > containers), `distributionSha256Sum` (CI-07), and CI-05 are **merged in `main`** (PR #309–#311). Also **Fixed** on
-> `main`: CI-02, CI-04 (docs), SEC-03 (config), OPS-03, OPS-05 (documented), and OPS-07. CI-08 stays deferred — a
-> Playwright CI workflow was prototyped but the full stack starves a 2-core runner, so it needs a larger runner (the
-> `mvp-flow` retry-safety fix is merged; tracked in #312). So the live Deferred-in-repo set is effectively CI-08, the
-> `verification-metadata.xml` half of CI-07, and SEC-01's stateful services. See the per-finding rows below.
+> `main`: CI-02, CI-04 (docs), SEC-03 (config), OPS-03, OPS-05 (documented), OPS-07 (#313), and **CI-08** (#312:
+> `.github/workflows/e2e.yml` + slim `compose.e2e.yaml` + E2E session/OTP fixes). So the live Deferred-in-repo set is
+> effectively the `verification-metadata.xml` half of CI-07 and SEC-01's stateful services. See the per-finding rows
+> below.
 
 ## Findings & status
 
@@ -61,7 +61,7 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | CI-05 | Trivy scans the `:scan` build, not the pushed image; `ignore-unfixed` | Medium | **Won't-reorder (#311)**: scanning the loaded image gates *before* push; `:scan` is byte-identical to the pushed build |
 | CI-06 | Trivy-ignored Guava CVE not time-boxed | Medium | **Fixed** (review date added) |
 | CI-07 | No Gradle dependency verification / wrapper checksum | Medium | **Partially fixed** (#309): wrapper `distributionSha256Sum` added; `verification-metadata.xml` still deferred |
-| CI-08 | Playwright e2e suite never runs in CI | Medium | **Deferred** (#312): workflow prototyped; full-stack e2e needs a larger CI runner (2-core starves the stack). `mvp-flow` retry-safety fix landed (#311) |
+| CI-08 | Playwright e2e suite never runs in CI | Medium | **Fixed** (#312): `.github/workflows/e2e.yml` runs the full suite against slim `compose.e2e.yaml` with embedded ingestion/PDF + session/OTP fixes |
 | BE-05 | No correlation/trace ID in structured logs | Medium | **Fixed** (#309): `RequestIdFilter` |
 | OPS-04 | ingestion-queue runbook contradicts single-server model | Medium | **Fixed** |
 | OPS-05 | Alert rules fire into nothing (no Alertmanager/Grafana in compose) | Medium | **Fixed** (documented): advisory rules in compose documented; active alerts via Sentry + uptime monitor |
@@ -172,14 +172,10 @@ and `diligence_app` is denied DDL. **Existing volumes** need a one-time
   publish-then-fail. `ignore-unfixed: true` is kept on purpose so CVEs with no released fix don't block releases.
 - **CI-07** — *(partially done, #309)* `distributionSha256Sum` added to `gradle-wrapper.properties`; Gradle
   dependency verification (`verification-metadata.xml`) still deferred (generate with `./gradlew --write-verification-metadata`).
-- **CI-08** — *(deferred to #312: needs a larger CI runner)* A Playwright-in-CI workflow was prototyped and run against a
-  `--profile app` compose-up stack; it booted the stack, bootstrapped the users and seeded E2E-001, and surfaced a
-  real, now-fixed test bug (the ordered `mvp-flow` was not retry-safe — it mutates state but globalSetup seeds once per
-  run, so a retry replayed step 1 against released state; `mvp-flow.spec.ts` now re-seeds in `beforeAll`, which reruns
-  on each serial-group retry). But the whole stack (Keycloak, backend, ClamAV ~1 GiB, Tika, Gotenberg) plus the
-  Playwright browser starves a standard 2-core GitHub runner, so ingestion-dependent steps (upload, malware-scan →
-  citable) and even light steps time out intermittently. Reliable green needs a larger runner (or a slimmer e2e
-  profile). The retry-safety fix to `mvp-flow.spec.ts` is kept; the workflow is tracked as a follow-up.
+- **CI-08** — *(done, #312)* `.github/workflows/e2e.yml` runs the Playwright suite against `compose.yaml` +
+  `compose.e2e.yaml` using the backend's embedded content-type/text/PDF renderers (ADR-0012) and external AV mode so
+  the stack runs cleanly on a standard 2-core runner, together with `tests/e2e` fixes for Redis session isolation (DB 0
+  rate-limit keys vs DB 1 BFF sessions), Keycloak OTP-reuse race handling, and cleanup of obsolete OpenSearch calls.
 - **BE-05** — *(done, #309)* `RequestIdFilter` reads/generates `X-Request-Id` (and parses `traceparent`),
   puts them in MDC (emitted by the ECS console format), and echoes `X-Request-Id` on the response.
 - **INF-06** — *(done, #309)* `node:22-alpine` and `eclipse-temurin:21-{jdk,jre}-noble` base images are now
