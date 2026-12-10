@@ -23,6 +23,7 @@ see [docs/prd](docs/prd/README.md) for the summary and traceability matrix.
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Security policy: [SECURITY.md](SECURITY.md)
 - Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Operations & on-call: [docs/runbooks/README.md](docs/runbooks/README.md) (on-call rotation and escalation contacts live in the Security Officer's incident register)
 
 ## Repository layout
 

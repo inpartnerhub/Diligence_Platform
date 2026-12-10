@@ -75,10 +75,9 @@ wired into CI yet**; they run manually against a full stack with the seed fixtur
 ## Before go-live (known open gates — don't claim "production ready" without these)
 
 Tracked in [docs/production-readiness-review-report.md](docs/production-readiness-review-report.md):
-branch protection on `main`, image-signature verification (`cosign verify`) at deploy, e2e in CI,
-compose container hardening (read-only rootfs / cap-drop), single-server RLS backstop
-(`FORCE ROW LEVEL SECURITY`), plus process gates: external pentest, UAT sign-off, first real
-backup/restore test.
+branch protection on `main`, Kyverno admission policy enforcement (`infrastructure/kubernetes/policies`), e2e in CI
+(#312), plus process/legal gates: external pentest (#66), UAT sign-off, and UU PDP governance approvals
+(DPIA/RoPA/Subprocessors).
 
 ## Docs to consult
 

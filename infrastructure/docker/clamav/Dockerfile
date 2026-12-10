@@ -3,8 +3,9 @@
 # manifest runs freshclam and clamd directly as that user, without the image's root /init.
 FROM clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
 
+ARG APT_UPGRADE_EPOCH=2026-12-10
 RUN apt-get update \
-    && apt-get -y upgrade \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade \
     && rm -rf /var/lib/apt/lists/* \
     && groupmod -g 10100 clamav \
     && usermod -u 10100 -g 10100 clamav \

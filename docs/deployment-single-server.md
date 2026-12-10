@@ -129,6 +129,11 @@ Single-server deployments do not run a separate Kubernetes monitoring stack by d
    ```
    Then open `http://127.0.0.1:9090` locally to inspect targets and active alerts.
 
+   > **Alerting note (OPS-05):** The `--profile observability` Prometheus container runs **without Alertmanager**, so
+   > `alerts.yml` rules are advisory and inspectable only in the Prometheus UI over the SSH tunnel. Active
+   > production alert delivery relies on **Sentry (`SENTRY_DSN`)** and the **external uptime monitor** above
+   > (configure Alertmanager or Prometheus remote-write if pager routing from Prometheus rules is needed).
+
 ## 6. Automated Daily Backups
 
 Install a daily cron job for PostgreSQL (`diligence` + `keycloak` databases) using [backup-postgres.sh](../infrastructure/docker/scripts/backup-postgres.sh):
@@ -149,7 +154,20 @@ Set `BACKUP_S3_URI=s3://your-backup-bucket/postgres` in `.env.prod` (with AWS CL
 To release a new version:
 
 1. Update `IMAGE_TAG` (and `KEYCLOAK_IMAGE_TAG` if changed) in `.env.prod`.
-2. Pull and recreate containers cleanly:
+2. **Verify image signatures (`cosign verify`, CI-04)** before pulling onto the host (verify `diligence-tika`, `diligence-clamav`, and `diligence-gotenberg` as well when `--profile processing` is enabled):
+   ```bash
+   for img in diligence-backend diligence-frontend; do
+     cosign verify \
+       --certificate-identity="https://github.com/inpartnerhub/Diligence_Platform/.github/workflows/container-image.yml@refs/heads/main" \
+       --certificate-oidc-issuer="https://token.actions.githubusercontent.com" \
+       "ghcr.io/inpartnerhub/${img}:${IMAGE_TAG}"
+   done
+   cosign verify \
+     --certificate-identity="https://github.com/inpartnerhub/Diligence_Platform/.github/workflows/container-image.yml@refs/heads/main" \
+     --certificate-oidc-issuer="https://token.actions.githubusercontent.com" \
+     "ghcr.io/inpartnerhub/diligence-keycloak:${KEYCLOAK_IMAGE_TAG}"
+   ```
+3. Pull and recreate containers cleanly:
    ```bash
    docker compose -f compose.prod.yaml --env-file .env.prod pull
    docker compose -f compose.prod.yaml --env-file .env.prod up -d
