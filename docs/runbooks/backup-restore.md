@@ -56,9 +56,7 @@ Confirm off-host copies exist (`aws s3 ls "$BACKUP_S3_URI"`) — a backup only o
    ```
    docker compose -f compose.prod.yaml --env-file .env.prod up -d
    ```
-6. Verify: row counts of `prj.project`, `dr.document`, and the latest `audit.audit_log.created_at` are consistent with
-   the backup time, and sign in to confirm Keycloak works. If base tables and the search index drifted, rebuild it
-   (**Administration → Search index → Rebuild index**, [search-reindex.md](search-reindex.md)).
+6. Verify and pre-create audit partitions: check row counts of `prj.project`, `dr.document`, and the latest `audit.audit_log.occurred_at` are consistent with the backup time, run `SELECT audit.ensure_partitions();` as `diligence` / `diligence_app`, and sign in to confirm Keycloak works. If base tables and the search index drifted, rebuild it (**Administration → Search index → Rebuild index**, [search-reindex.md](search-reindex.md)).
 7. Documents uploaded after the backup point exist in object storage without database metadata: re-attach from the
    audit log or ask uploaders to re-upload.
 
@@ -100,7 +98,7 @@ due: **2027-02-28**.
 1. Declare an incident; stop writes: scale the backend to 0 (`kubectl -n diligence scale deploy/diligence-backend --replicas=0`).
 2. RDS → *Restore to point in time* → new instance `<name>-restore-<date>` with the same subnet group, parameter
    group, KMS key and security group.
-3. Verify: row counts of `prj.project`, `dr.document`, latest `audit.audit_log.created_at` ≤ the chosen time.
+3. Verify and pre-create audit partitions: check row counts of `prj.project`, `dr.document`, latest `audit.audit_log.occurred_at` ≤ the chosen time, and run `SELECT audit.ensure_partitions();`.
 4. Point `DB_URL` (AWS Secrets Manager secret) at the restored instance, scale the backend back up; Flyway validates the schema.
 5. The search index (`dr.document_search_index`) lives in the same database, so a point-in-time restore brings it back
    consistently — no rebuild is normally needed. Only if the index and the base tables have drifted (e.g. a partial or

@@ -135,13 +135,4 @@ metadata:
 spec:
   selector: { app.kubernetes.io/name: clamav }
   ports: [{ name: clamd, port: 3310, targetPort: clamd }]
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: clamav
-  namespace: diligence-processing
-spec:
-  minAvailable: 1
-  selector:
-    matchLabels: { app.kubernetes.io/name: clamav }
+# Re-add a PodDisruptionBudget (minAvailable: 1) if replicas >= 2; with replicas: 1 it blocks voluntary node drains.

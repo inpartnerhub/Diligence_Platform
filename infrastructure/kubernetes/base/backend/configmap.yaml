@@ -10,7 +10,6 @@ data:
   CORS_ALLOWED_ORIGINS: https://app.example.com
   REDIS_SSL_ENABLED: "true"
   S3_REGION: ap-southeast-3 # ADR-0003: Jakarta until the hosting decision is made (#163)
-  S3_BUCKET: diligence-documents
   S3_PATH_STYLE: "false"
   IDP_BASE_URL: https://auth.example.com
   IDP_REALM: diligence

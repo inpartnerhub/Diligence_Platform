@@ -71,13 +71,4 @@ metadata:
 spec:
   selector: { app.kubernetes.io/name: tika }
   ports: [{ name: http, port: 9998, targetPort: http }]
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: tika
-  namespace: diligence-processing
-spec:
-  minAvailable: 1
-  selector:
-    matchLabels: { app.kubernetes.io/name: tika }
+# Re-add a PodDisruptionBudget (minAvailable: 1) if replicas >= 2; with replicas: 1 it blocks voluntary node drains.
