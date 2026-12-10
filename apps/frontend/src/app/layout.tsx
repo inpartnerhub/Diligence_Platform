@@ -8,6 +8,7 @@ import { Providers } from "@/components/Providers";
 import { StyleRegistry } from "@/components/StyleRegistry";
 
 import "./antd.generated.css";
+import "./brand.css";
 import { toLocale } from "@/i18n/locales";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,8 +21,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Set by src/proxy.ts with the CSP; every <style> Ant Design renders carries it.
   const nonce = (await headers()).get("x-diligence-nonce") ?? undefined;
   return (
-    <html lang={locale}>
-      <body style={{ margin: 0 }}>
+    <html lang={locale} style={{ colorScheme: "light" }}>
+      <body style={{ margin: 0, backgroundColor: "#f5f8fc", color: "#1e293b" }}>
         <StyleRegistry nonce={nonce}>
           <NextIntlClientProvider>
             <Providers locale={locale} nonce={nonce}>

@@ -5,3 +5,9 @@ useDefault = true
 [[allowlists]]
 description = "Placeholder values in *.env.example and docs (must be replaced locally, never real secrets)"
 regexes = ['''change-me[\w.-]*''']
+
+[[allowlists]]
+description = "Docker Compose environment-variable interpolations (not literal secrets)"
+condition = "AND"
+paths = ['''compose(\.[a-z0-9-]+)?\.ya?ml''']
+regexes = ['''\$\{[A-Z0-9_]+(?:[:?][^}]*)?\}''']

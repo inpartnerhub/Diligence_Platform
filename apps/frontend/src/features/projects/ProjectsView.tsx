@@ -4,6 +4,7 @@ import { PlusOutlined } from "@ant-design/icons";
 import {
   App,
   Button,
+  Card,
   DatePicker,
   Drawer,
   Empty,
@@ -24,6 +25,7 @@ import { useState, useTransition } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import type { Page } from "@/features/admin/types";
 import { useUrlQuery } from "@/lib/navigation/useUrlQuery";
+import { brandColors } from "@/theme/themeConfig";
 
 import { createProject } from "./actions";
 import {
@@ -108,79 +110,98 @@ export function ProjectsView({
           )
         }
       />
-      <Flex gap={12} wrap style={{ marginBottom: 16 }}>
-        <Input.Search
-          allowClear
-          defaultValue={params.get("q") ?? ""}
-          placeholder={t("projects.searchPlaceholder")}
-          style={{ width: 280 }}
-          onSearch={(q) => update({ q })}
+      <Card className="inpartner-surface-card">
+        <Flex gap={12} wrap style={{ marginBottom: 16 }}>
+          <Input.Search
+            allowClear
+            defaultValue={params.get("q") ?? ""}
+            placeholder={t("projects.searchPlaceholder")}
+            style={{ width: 280 }}
+            onSearch={(q) => update({ q })}
+          />
+          <Select
+            allowClear
+            placeholder={t("projects.status")}
+            value={params.get("status") ?? undefined}
+            style={{ width: 160 }}
+            options={(["ACTIVE", "ARCHIVED"] as const).map((s) => ({
+              value: s,
+              label: t(`projects.statusValues.${s}`),
+            }))}
+            onChange={(status) => update({ status })}
+          />
+        </Flex>
+        <Table<Project>
+          rowKey="id"
+          dataSource={projects.items}
+          scroll={{ x: 900 }}
+          locale={{ emptyText: <Empty description={t("projects.emptyHint")} /> }}
+          pagination={{
+            current: projects.page + 1,
+            pageSize: projects.size,
+            total: projects.totalElements,
+            showSizeChanger: false,
+            onChange: (page) => update({ page: page - 1 }, false),
+          }}
+          columns={[
+            {
+              title: t("projects.name"),
+              key: "name",
+              render: (_, p) => (
+                <Flex vertical gap={2}>
+                  <Link href={`/projects/${p.id}`}>
+                    <Typography.Text strong style={{ color: brandColors.primary }}>
+                      {p.name}
+                    </Typography.Text>
+                  </Link>
+                  <Tag
+                    style={{
+                      width: "fit-content",
+                      margin: 0,
+                      fontSize: 11,
+                      background: brandColors.primaryTint,
+                      color: brandColors.primaryDark,
+                      borderColor: brandColors.border,
+                    }}
+                  >
+                    {p.code}
+                  </Tag>
+                </Flex>
+              ),
+            },
+            {
+              title: t("projects.target"),
+              key: "target",
+              render: (_, p) => p.targetName ?? t("common.none"),
+            },
+            {
+              title: t("projects.client"),
+              key: "client",
+              render: (_, p) => p.clientName ?? t("common.none"),
+            },
+            { title: t("projects.stage"), key: "stage", render: (_, p) => t(`stages.${p.stage}`) },
+            {
+              title: t("projects.period"),
+              key: "period",
+              render: (_, p) => `${formatDate(p.startDate)} – ${formatDate(p.endDate)}`,
+            },
+            {
+              title: t("projects.status"),
+              key: "status",
+              render: (_, p) => (
+                <Tag color={p.status === "ACTIVE" ? "green" : p.status === "PURGED" ? "volcano" : "default"}>
+                  {t(`projects.statusValues.${p.status}`)}
+                </Tag>
+              ),
+            },
+            {
+              title: t("projects.myRole"),
+              key: "myRole",
+              render: (_, p) => p.myRoles.map((role) => <Tag key={role}>{t(`projectRoles.${role}`)}</Tag>),
+            },
+          ]}
         />
-        <Select
-          allowClear
-          placeholder={t("projects.status")}
-          value={params.get("status") ?? undefined}
-          style={{ width: 160 }}
-          options={(["ACTIVE", "ARCHIVED"] as const).map((s) => ({
-            value: s,
-            label: t(`projects.statusValues.${s}`),
-          }))}
-          onChange={(status) => update({ status })}
-        />
-      </Flex>
-      <Table<Project>
-        rowKey="id"
-        dataSource={projects.items}
-        scroll={{ x: 900 }}
-        locale={{ emptyText: <Empty description={t("projects.emptyHint")} /> }}
-        pagination={{
-          current: projects.page + 1,
-          pageSize: projects.size,
-          total: projects.totalElements,
-          showSizeChanger: false,
-          onChange: (page) => update({ page: page - 1 }, false),
-        }}
-        columns={[
-          {
-            title: t("projects.name"),
-            key: "name",
-            render: (_, p) => (
-              <Flex vertical>
-                <Link href={`/projects/${p.id}`}>
-                  <Typography.Text strong>{p.name}</Typography.Text>
-                </Link>
-                <Typography.Text type="secondary">{p.code}</Typography.Text>
-              </Flex>
-            ),
-          },
-          {
-            title: t("projects.target"),
-            key: "target",
-            render: (_, p) => p.targetName ?? t("common.none"),
-          },
-          { title: t("projects.client"), key: "client", render: (_, p) => p.clientName ?? t("common.none") },
-          { title: t("projects.stage"), key: "stage", render: (_, p) => t(`stages.${p.stage}`) },
-          {
-            title: t("projects.period"),
-            key: "period",
-            render: (_, p) => `${formatDate(p.startDate)} – ${formatDate(p.endDate)}`,
-          },
-          {
-            title: t("projects.status"),
-            key: "status",
-            render: (_, p) => (
-              <Tag color={p.status === "ACTIVE" ? "green" : p.status === "PURGED" ? "volcano" : "default"}>
-                {t(`projects.statusValues.${p.status}`)}
-              </Tag>
-            ),
-          },
-          {
-            title: t("projects.myRole"),
-            key: "myRole",
-            render: (_, p) => p.myRoles.map((role) => <Tag key={role}>{t(`projectRoles.${role}`)}</Tag>),
-          },
-        ]}
-      />
+      </Card>
       <Drawer
         title={t("projects.createTitle")}
         open={open}

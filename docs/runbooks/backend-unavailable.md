@@ -24,3 +24,10 @@ logs, the last change to the Ingress) before the backend.
 - Dependency down: follow that service's runbook; the API stays read-mostly available when ingestion workers fail.
 
 Escalate to SEV-1 when it lasts more than 30 minutes in business hours (availability target 99.5%, PRD Bab 7).
+
+> **Single-server (compose).** Caddy is the edge proxy (`docker compose -f compose.prod.yaml logs caddy --since=15m`).
+> Check container health/OOM and logs via `docker compose -f compose.prod.yaml --env-file .env.prod ps`,
+> `docker inspect --format '{{.State.OOMKilled}}' <container>`, and
+> `docker compose -f compose.prod.yaml logs backend --since=15m`; check readiness on loopback with
+> `curl -fsS http://127.0.0.1:8081/actuator/health/readiness`. To roll back, pin the previous `IMAGE_TAG` in `.env.prod`
+> and run `docker compose -f compose.prod.yaml --env-file .env.prod up -d backend` (after checking Flyway migrations).

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { credentials } from "../support/auth";
-import { as, projectId } from "../support/session";
+import { as, closeSessions, projectId } from "../support/session";
 import { label } from "../support/i18n";
 
 /**
@@ -16,6 +16,10 @@ test.skip(
 );
 
 const nav = (page: import("@playwright/test").Page) => page.getByRole("menu");
+
+test.afterEach(async () => {
+  await closeSessions();
+});
 
 test("the target works on requests, the data room and Q&A, never on findings or reports", async ({
   browser,

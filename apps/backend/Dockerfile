@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.10
 # Build context: repository root (needs database/migrations). See compose.yaml / CI.
 
-FROM eclipse-temurin:21-jdk-noble AS build
+FROM eclipse-temurin:21-jdk-noble@sha256:43151467884a80872f6b3683c08969a8d07188ce3d0c357da52bb7e931c350c1 AS build
 WORKDIR /workspace/apps/backend
 COPY apps/backend/gradlew apps/backend/settings.gradle.kts apps/backend/build.gradle.kts apps/backend/gradle.properties ./
 COPY apps/backend/gradle ./gradle
@@ -11,7 +11,7 @@ COPY database/migrations /workspace/database/migrations
 RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon bootJar -x test \
  && java -Djarmode=tools -jar build/libs/app.jar extract --layers --launcher --destination /workspace/extracted
 
-FROM eclipse-temurin:21-jre-noble AS runtime
+FROM eclipse-temurin:21-jre-noble@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443 AS runtime
 # Patch the OS, then drop apt itself: the JVM never installs packages at runtime, and apt's own CVEs
 # (e.g. CVE-2026-109518 in libapt-pkg) would otherwise fail the image scan.
 RUN apt-get update \

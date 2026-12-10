@@ -80,9 +80,14 @@ services:
       KEYCLOAK_DB_NAME: ${KEYCLOAK_DB_NAME:-keycloak}
       KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:-keycloak}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env.prod}
+      # Runtime login for the backend (SEC-04): a non-owner role so row-level security always applies. Flyway still
+      # connects as POSTGRES_USER (the owner). Created on fresh volumes by init-app-role.sh.
+      APP_DB_USER: ${APP_DB_USER:-diligence_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.prod}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infrastructure/docker/postgres/init-keycloak-db.sh:/docker-entrypoint-initdb.d/10-keycloak-db.sh:ro
+      - ./infrastructure/docker/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/20-app-role.sh:ro
     healthcheck:
       <<: *healthcheck
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -152,6 +157,13 @@ services:
     <<: *hardening
     image: ghcr.io/inpartnerhub/diligence-backend:${IMAGE_TAG:-main}
     mem_limit: ${BACKEND_MEM_LIMIT:-1024m}
+    # SEC-01: read-only root filesystem + drop all Linux capabilities. The JVM runs as non-root (uid 10001) and needs
+    # no capabilities; the only writable path is java.io.tmpdir (Tomcat spools multipart uploads and PDFBox/POI write
+    # temp files there), kept on a disk-backed named volume rather than tmpfs so large uploads don't consume RAM.
+    read_only: true
+    cap_drop: [ALL]
+    volumes:
+      - backend-tmp:/tmp
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -176,8 +188,12 @@ services:
       HTTP_MAX_CONCURRENT_UPLOADS: ${HTTP_MAX_CONCURRENT_UPLOADS:-2}
       PREVIEW_CACHE_MAX_SIZE: ${PREVIEW_CACHE_MAX_SIZE:-32MB}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-diligence}
-      DB_USERNAME: ${POSTGRES_USER:-diligence}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+      # Runtime login is the non-owner diligence_app role so RLS always applies (SEC-04); Flyway logs in as the
+      # schema owner (POSTGRES_USER) to run migrations. Keep both credentials in sync with .env.prod.
+      DB_USERNAME: ${APP_DB_USER:-diligence_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.prod}
+      FLYWAY_USERNAME: ${POSTGRES_USER:-diligence}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env.prod}
@@ -213,6 +229,13 @@ services:
     <<: *hardening
     image: ghcr.io/inpartnerhub/diligence-frontend:${IMAGE_TAG:-main}
     mem_limit: ${FRONTEND_MEM_LIMIT:-384m}
+    # SEC-01: read-only root filesystem + drop all Linux capabilities. The Next.js standalone server runs as non-root
+    # (uid 10001) and needs no capabilities; its only writes are small ephemeral temp/cache, served from tmpfs.
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:size=64m
+      - /app/.next/cache:size=64m,uid=10001,gid=10001
     depends_on:
       backend: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -237,7 +260,7 @@ services:
   object-storage:
     <<: *hardening
     profiles: [local-storage]
-    image: chrislusf/seaweedfs:4.55
+    image: chrislusf/seaweedfs:4.56
     mem_limit: 512m
     environment:
       S3_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-diligence}
@@ -256,7 +279,7 @@ services:
 
   object-storage-init:
     profiles: [local-storage]
-    image: amazon/aws-cli:2.42.2
+    image: amazon/aws-cli:2.43.0
     depends_on:
       object-storage: { condition: service_healthy }
     environment:
@@ -283,6 +306,9 @@ services:
       CLAMD_CONF_AlertExceedsMax: "yes"
       CLAMD_CONF_AlertEncryptedArchive: "yes"
       CLAMD_CONF_AlertEncryptedDoc: "no"
+      # Reload signatures in place so memory stays at one copy (~1 GiB) instead of doubling to ~2 GiB during the daily
+      # freshclam reload — matches infrastructure/kubernetes/processing/clamav.yaml and keeps headroom under mem_limit.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
     volumes:
       - clamav-data:/var/lib/clamav
     networks: [internal]
@@ -325,6 +351,7 @@ volumes:
   caddy-config:
   postgres-data:
   redis-data:
+  backend-tmp:   # SEC-01: writable java.io.tmpdir for the read-only backend container
   object-storage-data:
   clamav-data:
   prometheus-data:
