@@ -1,0 +1,64 @@
+<svg width="1600" height="900" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky-bg" x1="120" y1="0" x2="1480" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3c94c8" />
+      <stop offset="52%" stop-color="#2c78bd" />
+      <stop offset="100%" stop-color="#1d5aa6" />
+    </linearGradient>
+    <radialGradient id="sun-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1310 215) rotate(90) scale(380 380)">
+      <stop offset="0%" stop-color="#a8e1f7" stop-opacity="0.46" />
+      <stop offset="50%" stop-color="#5bb4de" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#2c78bd" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="streak-1" x1="485" y1="0" x2="415" y2="66" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="streak-2" x1="1040" y1="270" x2="988" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.68" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#sky-bg)" />
+  <rect width="1600" height="900" fill="url(#sun-glow)" />
+
+  <!-- Subtle celestial stars & shooting stars -->
+  <g fill="#ffffff" opacity="0.65">
+    <circle cx="96" cy="58" r="2.2" />
+    <circle cx="210" cy="240" r="2.8" opacity="0.35" />
+    <circle cx="320" cy="112" r="1.5" />
+    <circle cx="620" cy="78" r="1.8" />
+    <circle cx="760" cy="140" r="1.4" opacity="0.5" />
+    <circle cx="1180" cy="110" r="1.7" />
+    <circle cx="1410" cy="88" r="2.1" opacity="0.45" />
+    <circle cx="1510" cy="340" r="1.8" />
+    <circle cx="1548" cy="610" r="2.2" opacity="0.8" />
+    <circle cx="88" cy="540" r="1.6" opacity="0.5" />
+    <circle cx="1440" cy="480" r="1.4" opacity="0.55" />
+  </g>
+  <path d="M485 0 L416 64" stroke="url(#streak-1)" stroke-width="2" stroke-linecap="round" />
+  <path d="M1040 272 L990 318" stroke="url(#streak-2)" stroke-width="1.6" stroke-linecap="round" />
+
+  <!-- Rich overlapping billowing cloud/ocean domes matching the executive mockup -->
+  <path
+    d="M0 740 C120 676 260 668 390 718 C520 662 670 664 800 712 C940 648 1100 656 1230 704 C1365 654 1495 668 1600 712 L1600 900 L0 900 Z"
+    fill="#205da0"
+    opacity="0.58"
+  />
+  <path
+    d="M0 778 C150 716 300 722 440 762 C595 708 750 716 890 756 C1045 698 1210 708 1350 752 C1455 718 1540 728 1600 748 L1600 900 L0 900 Z"
+    fill="#2b72b5"
+    opacity="0.72"
+  />
+  <path
+    d="M0 816 C175 764 345 772 505 804 C670 752 840 760 995 798 C1155 744 1320 756 1465 792 C1520 776 1565 782 1600 792 L1600 900 L0 900 Z"
+    fill="#3b92c7"
+    opacity="0.80"
+  />
+  <path
+    d="M0 852 C205 814 405 824 585 848 C765 804 955 812 1130 844 C1295 802 1455 812 1600 838 L1600 900 L0 900 Z"
+    fill="#55b8dc"
+    opacity="0.62"
+  />
+</svg>

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 
 import { WORKSTREAMS, type Workstream, type WorkstreamType } from "@/features/projects/types";
+import { brandColors } from "@/theme/themeConfig";
 
 import { importFindingFromLibrary, listFindingLibraryTemplates } from "./actions";
 import { RiskTag } from "./RiskTag";
@@ -177,7 +178,10 @@ export function FindingLibraryDrawer({
                   {tmpl.defaultRecommendation && (
                     <Card
                       size="small"
-                      style={{ background: "rgba(0,0,0,0.02)", borderLeft: "3px solid #1677ff" }}
+                      style={{
+                        background: brandColors.primaryTint,
+                        borderLeft: `3px solid ${brandColors.primary}`,
+                      }}
                     >
                       <Typography.Text strong style={{ fontSize: 12 }}>
                         {t("recommendation")}:{" "}

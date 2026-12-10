@@ -7,9 +7,10 @@ USER root
 
 # Security updates of the base (e.g. apt itself), and no pebble: Ubuntu's service manager is unused here and its Go
 # runtime carries open CVEs (#92).
+ARG APT_UPGRADE_EPOCH=2026-12-10
 RUN apt-get update \
-    && apt-get -y upgrade \
-    && apt-get install -y --no-install-recommends \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
        tesseract-ocr-ind \
        curl \
     && (pkg=$(dpkg -S /usr/bin/pebble 2>/dev/null | cut -d: -f1); \

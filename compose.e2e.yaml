@@ -1,0 +1,20 @@
+# Slim override for CI end-to-end tests (CI-08, #312).
+# Runs the core stack using the backend's embedded content-type detection, text extraction, and PDF renderer
+# (ADR-0012) with external/bypassed AV so the full Playwright suite runs reliably on a standard 2-core GitHub
+# Actions runner without pulling or running ClamAV (~1 GiB), Tika, or Gotenberg. Malware scanning and Tika/Gotenberg
+# remain covered by backend unit/integration tests, DAST, and full local compose runs.
+services:
+  backend:
+    environment:
+      # Clear the local Spring profile so application-local.yml's localhost Tika/Gotenberg/ClamAV defaults are not
+      # loaded; application.yml runs with embedded ingestion fallbacks.
+      SPRING_PROFILES_ACTIVE: ""
+      WEBHOOK_KEY_ENCRYPTION_KEY: ${WEBHOOK_KEY_ENCRYPTION_KEY:-}
+      CLAMAV_MODE: external
+      CLAMAV_HOST: ""
+      TIKA_URL: ""
+      GOTENBERG_URL: ""
+      INGESTION_POLL_INTERVAL: 1s
+  frontend:
+    depends_on:
+      backend: { condition: service_healthy }

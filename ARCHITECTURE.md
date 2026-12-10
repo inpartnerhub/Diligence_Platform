@@ -295,6 +295,11 @@ neutral until the firm's official template is available (PRD Bab 15.2). Tiered r
 | Errors | Sentry SDK (backend + frontend), no PII | Sentry | Sentry |
 | Security events | Keycloak login events, `audit.audit_log` | Keycloak event store, PostgreSQL | Admin → Audit log, alerting |
 
+**Request correlation (BE-05).** `RequestIdFilter` (runs first in the chain) gives every request an id: it trusts an
+inbound `X-Request-Id` when it is short and printable (otherwise generates one), puts it — and the trace id parsed from
+a W3C `traceparent` header — in the SLF4J MDC so the ECS console format emits them as JSON fields, and echoes
+`X-Request-Id` on the response so a caller can quote it when reporting a problem.
+
 ## 12. Deployment
 
 ```
