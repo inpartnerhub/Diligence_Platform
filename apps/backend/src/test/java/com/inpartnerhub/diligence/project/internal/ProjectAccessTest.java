@@ -19,6 +19,7 @@ import com.inpartnerhub.diligence.project.ProjectRole;
 import com.inpartnerhub.diligence.security.AuthenticatedUser;
 import com.inpartnerhub.diligence.security.CurrentUserProvider;
 import com.inpartnerhub.diligence.security.Role;
+import com.inpartnerhub.diligence.shared.web.ResourceConflictException;
 import com.inpartnerhub.diligence.shared.web.ResourceNotFoundException;
 
 class ProjectAccessTest {
@@ -59,6 +60,36 @@ class ProjectAccessTest {
         when(members.findByProjectIdAndUserId(own.getId(), callerId)).thenReturn(List.of());
 
         assertThat(access.editable(own.getId())).isSameAs(own);
+    }
+
+    @Test
+    void creatorLosesBootstrapPrivilegeOnceMembersExist() {
+        var own = project(callerId);
+        when(projects.findById(own.getId())).thenReturn(Optional.of(own));
+        when(currentUser.requireCurrentUser()).thenReturn(caller());
+        when(members.findByProjectIdAndUserId(own.getId(), callerId)).thenReturn(List.of());
+        when(members.existsByProjectId(own.getId())).thenReturn(true);
+
+        assertThat(access.rolesOf(own)).isEmpty();
+        assertThatThrownBy(() -> access.manageable(own.getId())).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void activeAllowsVisibleActiveProjectsAndRejectsReadOnlyOnes() {
+        when(projects.findById(project.getId())).thenReturn(Optional.of(project));
+
+        assertThat(access.active(project.getId())).isSameAs(project);
+
+        project.archive(Instant.now());
+        assertThatThrownBy(() -> access.active(project.getId())).isInstanceOf(ResourceConflictException.class);
+
+        project.markPurged(Instant.now());
+        assertThatThrownBy(() -> access.active(project.getId())).isInstanceOf(ResourceConflictException.class);
+
+        when(currentUser.requireCurrentUser()).thenReturn(caller());
+        when(members.findByProjectIdAndUserId(project.getId(), callerId))
+                .thenReturn(List.of(new ProjectMember(project.getId(), callerId, ProjectRole.PROJECT_MANAGER, null, null)));
+        assertThatThrownBy(() -> access.editable(project.getId())).isInstanceOf(ResourceConflictException.class);
     }
 
     private AuthenticatedUser caller() {

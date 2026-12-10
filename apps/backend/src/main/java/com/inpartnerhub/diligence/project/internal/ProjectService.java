@@ -125,7 +125,7 @@ class ProjectService {
                 command.name().strip(), command.clientOrganizationId(), command.targetOrganizationId(),
                 command.startDate(), command.endDate(), command.templateId(), user.id(), retention));
         var creatorRole = user.hasRole(Role.PARTNER) ? ProjectRole.PARTNER : ProjectRole.PROJECT_MANAGER;
-        members.save(new ProjectMember(project.getId(), user.id(), creatorRole, null, null));
+        members.saveAndFlush(new ProjectMember(project.getId(), user.id(), creatorRole, null, null));
         var created = selected.stream().map(type -> workstreams.save(new Workstream(project.getId(), type)))
                 .collect(Collectors.toMap(Workstream::getType, Workstream::getId));
         var requestItems = template == null ? List.<TemplateRequestItem>of() : template.requestItems().stream()
@@ -155,6 +155,9 @@ class ProjectService {
     /** Archives the project and revokes external access (PRD Bab 5, stage 8). */
     Project archive(UUID id) {
         var project = access.manageable(id);
+        if (project.isPurged()) {
+            throw new ResourceConflictException("Purged projects cannot be archived");
+        }
         if (project.isArchived()) {
             return project;
         }
@@ -166,6 +169,9 @@ class ProjectService {
 
     Project reactivate(UUID id) {
         var project = access.manageable(id);
+        if (project.isPurged()) {
+            throw new ResourceConflictException("Purged projects cannot be reactivated");
+        }
         if (project.isArchived()) {
             project.reactivate();
             events.publishEvent(new ProjectUpdated(id, "reactivated", RequestMetadata.capture()));
@@ -195,11 +201,11 @@ class ProjectService {
     @RequiresRecentSignIn("permanently deleting the project's data room")
     Project purge(UUID id) {
         var project = access.manageable(id);
-        if (!project.isArchived()) {
-            throw new ResourceConflictException("Only archived projects can be purged");
-        }
         if (project.isPurged()) {
             return project;
+        }
+        if (!project.isArchived()) {
+            throw new ResourceConflictException("Only archived projects can be purged");
         }
         var now = Instant.now();
         project.markPurged(now);

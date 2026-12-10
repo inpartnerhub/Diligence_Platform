@@ -59,10 +59,10 @@ public class SecurityConfiguration {
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt
                         .jwtAuthenticationConverter(new KeycloakJwtAuthenticationConverter(properties.clientId()))))
-                .addFilterAfter(new UserAuthenticationEventFilter(events), BearerTokenAuthenticationFilter.class)
-                // Registered after the login event filter, so it runs after it (#152).
-                .addFilterAfter(new ApplicationRoleFilter(), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new DisabledAccountFilter(accounts), BearerTokenAuthenticationFilter.class) // #173
+                .addFilterAfter(new UserAuthenticationEventFilter(events), DisabledAccountFilter.class)
+                // Registered after the login event filter, so it runs after it (#152).
+                .addFilterAfter(new ApplicationRoleFilter(), UserAuthenticationEventFilter.class)
                 .build();
     }
 

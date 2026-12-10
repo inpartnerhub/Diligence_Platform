@@ -297,6 +297,23 @@ class DocumentViewServiceTest {
                 .hasMessageContaining("Downloading is not allowed");
     }
 
+    @Test
+    void bulkDownloadRejectsOriginalFormatForNonInternalUsers() {
+        folder.changePolicy(true, true);
+        for (var role : List.of(ProjectRole.TARGET, ProjectRole.OBSERVER)) {
+            var context = context(role);
+            when(access.project(PROJECT)).thenReturn(context);
+            when(access.folder(context, folder.getId())).thenReturn(folder);
+            when(access.visibleFolders(context)).thenReturn(List.of(folder));
+
+            assertThatThrownBy(() -> service.bulkDownload(PROJECT, folder.getId(), DocumentViewService.Format.ORIGINAL))
+                    .isInstanceOf(AccessDeniedException.class)
+                    .hasMessageContaining("Only the internal team can download original files");
+        }
+        verifyNoInteractions(storage);
+        verify(events, never()).publishEvent(any(BulkDocumentDownloaded.class));
+    }
+
     private void givenRole(ProjectRole role) {
         var context = context(role);
         when(access.project(PROJECT)).thenReturn(context);

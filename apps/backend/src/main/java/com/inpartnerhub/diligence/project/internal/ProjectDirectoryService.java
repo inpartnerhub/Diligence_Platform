@@ -47,7 +47,7 @@ class ProjectDirectoryService implements ProjectDirectory {
             if (memberships.stream().noneMatch(m -> m.getWorkstreamId() == null)) {
                 memberships.forEach(m -> workstreams.add(m.getWorkstreamId()));
             }
-            return new ProjectContext(project.getId(), project.getCode(), project.isArchived(),
+            return new ProjectContext(project.getId(), project.getCode(), project.isReadOnly(),
                     access.rolesOf(project), workstreams);
         });
     }

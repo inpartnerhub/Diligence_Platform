@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -62,7 +63,7 @@ class ProjectServiceTest {
             savedWorkstreams.add(inv.getArgument(0));
             return inv.getArgument(0);
         });
-        when(members.save(any())).thenAnswer(inv -> {
+        when(members.saveAndFlush(any())).thenAnswer(inv -> {
             savedMembers.add(inv.getArgument(0));
             return inv.getArgument(0);
         });
@@ -212,6 +213,30 @@ class ProjectServiceTest {
         assertThatThrownBy(() -> service.purge(project.getId()))
                 .isInstanceOf(ResourceConflictException.class)
                 .hasMessageContaining("Only archived projects can be purged");
+    }
+
+    @Test
+    void archiveAndReactivateRejectPurgedProjects() {
+        var project = project(UUID.randomUUID());
+        project.archive(java.time.Instant.now());
+        project.markPurged(java.time.Instant.now());
+        when(access.manageable(project.getId())).thenReturn(project);
+
+        assertThatThrownBy(() -> service.archive(project.getId()))
+                .isInstanceOf(ResourceConflictException.class);
+        assertThatThrownBy(() -> service.reactivate(project.getId()))
+                .isInstanceOf(ResourceConflictException.class);
+    }
+
+    @Test
+    void purgeIsIdempotentForAlreadyPurgedProject() {
+        var project = project(UUID.randomUUID());
+        project.archive(java.time.Instant.now());
+        project.markPurged(java.time.Instant.now());
+        when(access.manageable(project.getId())).thenReturn(project);
+
+        assertThat(service.purge(project.getId())).isSameAs(project);
+        verify(events, never()).publishEvent(any(Object.class));
     }
 
     private ProjectService.CreateCommand command(String code, UUID templateId, Set<WorkstreamType> types) {

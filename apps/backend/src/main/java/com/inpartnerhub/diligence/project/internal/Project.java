@@ -144,6 +144,10 @@ class Project {
         return status == Status.PURGED;
     }
 
+    boolean isReadOnly() {
+        return status != Status.ACTIVE;
+    }
+
     void updateRetentionPeriod(int days) {
         if (days <= 0 || days > 3650) {
             throw new InvalidRequestException("Retention period must be between 1 and 3650 days");

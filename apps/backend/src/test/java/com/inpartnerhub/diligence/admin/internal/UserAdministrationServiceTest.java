@@ -51,7 +51,7 @@ class UserAdministrationServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(users.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(invitations.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(identity.createUser(any())).thenReturn(keycloakId);
     }
@@ -98,7 +98,16 @@ class UserAdministrationServiceTest {
         assertThatThrownBy(() -> service.invite(command("x@example.com", Role.CLIENT)))
                 .isInstanceOf(UpstreamServiceException.class);
         verify(identity).deleteUser(keycloakId);
-        verify(users, never()).save(any());
+        verify(users, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void removesIdentityWhenDatabaseFlushFails() {
+        when(users.saveAndFlush(any())).thenThrow(new RuntimeException("db failure"));
+
+        assertThatThrownBy(() -> service.invite(command("x@example.com", Role.CLIENT)))
+                .isInstanceOf(RuntimeException.class);
+        verify(identity).deleteUser(keycloakId);
     }
 
     @Test

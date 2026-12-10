@@ -46,7 +46,7 @@ class ProjectAccess {
                 .filter(m -> m.isActiveAt(now))
                 .map(ProjectMember::getRole)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(ProjectRole.class)));
-        if (userId.equals(project.getCreatedBy())) {
+        if (userId.equals(project.getCreatedBy()) && !members.existsByProjectId(project.getId())) {
             roles.add(ProjectRole.PROJECT_MANAGER);
         }
         return roles;
@@ -81,11 +81,22 @@ class ProjectAccess {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    /** Like {@link #manageable(UUID)}, but also rejects archived projects. */
+    /** The project if the caller can see it and it is active (neither archived nor purged). */
+    Project active(UUID projectId) {
+        var project = visible(projectId);
+        if (project.isReadOnly()) {
+            throw new ResourceConflictException("Project " + project.getCode()
+                    + (project.isPurged() ? " has been purged" : " is archived"));
+        }
+        return project;
+    }
+
+    /** Like {@link #manageable(UUID)}, but also rejects archived or purged projects. */
     Project editable(UUID projectId) {
         var project = manageable(projectId);
-        if (project.isArchived()) {
-            throw new ResourceConflictException("Project " + project.getCode() + " is archived");
+        if (project.isReadOnly()) {
+            throw new ResourceConflictException("Project " + project.getCode()
+                    + (project.isPurged() ? " has been purged" : " is archived"));
         }
         return project;
     }

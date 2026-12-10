@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Instant;
@@ -229,6 +230,9 @@ class DocumentViewService {
         var stamp = stamp();
         boolean isInternal = internal(context);
         Format format = requested != null ? requested : Format.PDF;
+        if (format == Format.ORIGINAL && !isInternal) {
+            throw new AccessDeniedException("Only the internal team can download original files");
+        }
 
         // Decide every entry first, so the limits are checked before anything is streamed (DOC-05).
         var entries = new ArrayList<BulkEntry>();
@@ -298,8 +302,9 @@ class DocumentViewService {
                         // Source and stamped copy live in temporary files, never fully in memory: documents may be
                         // up to 100 MB each and one archive holds many of them.
                         var tempPdf = Files.createTempFile("bulk-", ".pdf");
-                        var stampedPdf = Files.createTempFile("bulk-stamped-", ".pdf");
+                        Path stampedPdf = null;
                         try {
+                            stampedPdf = Files.createTempFile("bulk-stamped-", ".pdf");
                             try (InputStream content = storage.get(key)) {
                                 Files.copy(content, tempPdf, StandardCopyOption.REPLACE_EXISTING);
                             }
@@ -308,8 +313,10 @@ class DocumentViewService {
                             }
                             totalBytes += Files.copy(stampedPdf, zipOut);
                         } finally {
+                            if (stampedPdf != null) {
+                                Files.deleteIfExists(stampedPdf);
+                            }
                             Files.deleteIfExists(tempPdf);
-                            Files.deleteIfExists(stampedPdf);
                         }
                     }
                     zipOut.closeEntry();

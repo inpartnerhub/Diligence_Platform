@@ -18,6 +18,8 @@ interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID> {
 
     long countByProjectId(UUID projectId);
 
+    boolean existsByProjectId(UUID projectId);
+
     List<ProjectMember> findByProjectIdInOrderByCreatedAt(Collection<UUID> projectIds);
 
     /**
