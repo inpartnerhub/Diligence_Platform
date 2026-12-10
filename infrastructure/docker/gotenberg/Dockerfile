@@ -4,9 +4,10 @@
 FROM gotenberg/gotenberg:9.12.0@sha256:656d0a5d892ae228756cbbcddb7d17065ced9d2de7d030c91f72bcb77bb73fcf
 
 USER root
+ARG APT_UPGRADE_EPOCH=2026-12-10
 RUN apt-get update \
-    && apt-get -y upgrade \
-    && apt-get -y dist-upgrade \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y dist-upgrade \
     && rm -rf /var/lib/apt/lists/* \
     && groupmod -g 10101 gotenberg \
     && usermod -u 10101 -g 10101 gotenberg \
