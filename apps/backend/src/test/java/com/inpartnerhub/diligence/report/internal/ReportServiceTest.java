@@ -213,6 +213,34 @@ class ReportServiceTest {
         verify(reports).delete(draft);
         verify(storage).delete("d.docx");
         verify(storage).delete("d.pdf");
+
+        var inReview = new Report(UUID.randomUUID(), PROJECT, null, 3, "R", "id", 1, "r.docx", "r.pdf", 10, ME);
+        inReview.submitForReview(ME, Instant.now());
+        when(reports.findById(inReview.getId())).thenReturn(Optional.of(inReview));
+        assertThatThrownBy(() -> service.delete(PROJECT, inReview.getId()))
+                .isInstanceOf(ResourceConflictException.class);
+
+        var approved = new Report(UUID.randomUUID(), PROJECT, null, 4, "R", "id", 1, "a.docx", "a.pdf", 10, ME);
+        approved.submitForReview(ME, Instant.now());
+        approved.approveByManager(UUID.randomUUID(), Instant.now());
+        when(reports.findById(approved.getId())).thenReturn(Optional.of(approved));
+        assertThatThrownBy(() -> service.delete(PROJECT, approved.getId()))
+                .isInstanceOf(ResourceConflictException.class);
+    }
+
+    @Test
+    void cleanupStillDeletesPdfWhenDocxDeletionFails() {
+        as(ProjectRole.PROJECT_MANAGER);
+        when(findings.released(PROJECT, null)).thenReturn(List.of(finding(LEGAL, "F-LEG-001", 3, 3)));
+        doThrow(new IllegalStateException("db down")).when(reports).saveAndFlush(any());
+        doThrow(new RuntimeException("s3 docx delete failed")).when(storage).delete(org.mockito.ArgumentMatchers.endsWith(".docx"));
+
+        assertThatThrownBy(() -> service.generate(PROJECT, "Fail", "id"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("db down")
+                .satisfies(ex -> assertThat(ex.getSuppressed()).hasSize(1));
+        verify(storage).delete(org.mockito.ArgumentMatchers.endsWith(".docx"));
+        verify(storage).delete(org.mockito.ArgumentMatchers.endsWith(".pdf"));
     }
 
     @Test
@@ -417,6 +445,26 @@ class ReportServiceTest {
         as(ProjectRole.CLIENT); // the client only ever gets the issued, watermarked PDF
         report.issue(ME, Instant.now());
         assertThat(service.download(PROJECT, report.getId(), ReportService.Format.XLSX).fileName()).endsWith(".pdf");
+    }
+
+    @Test
+    void clientDownloadCapturesWatermarkStampBeforeStreaming() throws Exception {
+        stored.put("r.pdf", "%PDF".getBytes());
+        var report = new Report(UUID.randomUUID(), PROJECT, null, 4, "R", "id", 1, "r.docx", "r.pdf", 4, ME);
+        report.issue(ME, Instant.now());
+        when(reports.findById(report.getId())).thenReturn(Optional.of(report));
+        var captured = new PdfWatermark.Stamp("Client User", "client@example.com", "203.0.113.42", Instant.now(),
+                java.time.ZoneId.of("Asia/Jakarta"));
+        when(watermark.captureForCurrentUser()).thenReturn(captured);
+        doAnswer(inv -> {
+            ((OutputStream) inv.getArgument(3)).write("STAMPED_WITH_IP".getBytes());
+            return null;
+        }).when(watermark).stamp(any(), eq(captured), eq(true), any());
+
+        as(ProjectRole.CLIENT);
+        var download = service.download(PROJECT, report.getId(), ReportService.Format.PDF);
+        verify(watermark).captureForCurrentUser();
+        assertThat(bytes(download)).isEqualTo("STAMPED_WITH_IP");
     }
 
     @Test

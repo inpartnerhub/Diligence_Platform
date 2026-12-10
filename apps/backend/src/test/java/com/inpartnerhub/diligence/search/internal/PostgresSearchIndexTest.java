@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -19,6 +20,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ParameterizedPreparedStatementSetter;
 import org.springframework.jdbc.core.PreparedStatementSetter;
@@ -52,6 +54,23 @@ class PostgresSearchIndexTest {
         assertThat(index.indexAll(List.of(doc))).isEmpty();
         verify(jdbc).batchUpdate(anyString(), eq(List.of(doc)), eq(500),
                 ArgumentMatchers.<ParameterizedPreparedStatementSetter<IndexedDocument>>any());
+    }
+
+    @Test
+    void indexAllFallsBackPerDocumentWhenBatchFails() {
+        var badDoc = new IndexedDocument(UUID.randomUUID(), UUID.randomUUID(), doc.projectId(), doc.folderId(),
+                "Bad.pdf", "application/pdf", "bad", NOW);
+        doThrow(new DataIntegrityViolationException("row error")).when(jdbc).batchUpdate(
+                anyString(), eq(List.of(doc, badDoc)), eq(500),
+                ArgumentMatchers.<ParameterizedPreparedStatementSetter<IndexedDocument>>any());
+        // First per-row update succeeds (doc), second fails (badDoc)
+        when(jdbc.update(anyString(), any(PreparedStatementSetter.class)))
+                .thenReturn(1)
+                .thenThrow(new DataIntegrityViolationException("bad row"));
+
+        var failed = index.indexAll(List.of(doc, badDoc));
+
+        assertThat(failed).containsExactly(badDoc.documentId());
     }
 
     @Test
@@ -97,7 +116,8 @@ class PostgresSearchIndexTest {
                 .contains("websearch_to_tsquery('english', ?)")
                 .contains("ts_rank_cd")
                 .contains("ts_headline")
-                .contains("COUNT(*) OVER()");
+                .contains("COUNT(*) OVER()")
+                .contains("matched AS (");
     }
 
     @Test

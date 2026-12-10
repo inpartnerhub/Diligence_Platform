@@ -121,7 +121,7 @@ export function RequestListView({
       render: (value: string | null, item) =>
         value ? (
           <Typography.Text type={isOverdue(item, today) ? "danger" : undefined}>
-            {format.dateTime(new Date(`${value}T00:00:00`), { dateStyle: "medium" })}
+            {format.dateTime(new Date(`${value}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" })}
           </Typography.Text>
         ) : null,
     },

@@ -34,7 +34,9 @@ class FailedEventRetryJob {
 
     @Scheduled(fixedDelayString = "${diligence.events.retry.interval:PT5M}",
             initialDelayString = "${diligence.events.retry.interval:PT5M}")
-    @SchedulerLock(name = "failed-event-retry", lockAtMostFor = "PT10M")
+    // lockAtLeastFor keeps a second replica from resubmitting the same in-flight publications right after a fast run.
+    @SchedulerLock(name = "failed-event-retry", lockAtMostFor = "PT10M",
+            lockAtLeastFor = "${diligence.events.retry.lock-at-least-for:PT4M}")
     void run() {
         var maxAttempts = properties.maxAttempts();
         log.debug("Resubmitting failed event publications (min age {}, under {} attempts)", properties.minAge(),

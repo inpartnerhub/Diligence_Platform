@@ -57,26 +57,6 @@ export interface ViewerTarget {
   highlightAnnotationId?: string;
 }
 
-/*
- * Print control (PRD DOC-05): when printing is not allowed the whole page prints as a notice; when it is, only the
- * watermarked pages print. The PDF itself never reaches the browser unless it may be downloaded.
- */
-const PRINT_CSS = `
-@media print {
-  body.dr-no-print * { display: none !important; }
-  body.dr-no-print::after { content: attr(data-print-denied); display: block; padding: 48px; font: 16px sans-serif; }
-  body.dr-print-viewer * { visibility: hidden; }
-  body.dr-print-viewer .ant-modal-wrap, body.dr-print-viewer .ant-modal, body.dr-print-viewer .ant-modal-content,
-  body.dr-print-viewer .ant-modal-body {
-    position: static !important; overflow: visible !important; max-height: none !important; padding: 0 !important;
-  }
-  body.dr-print-viewer .dr-viewer-pages, body.dr-print-viewer .dr-viewer-pages * { visibility: visible; }
-  body.dr-print-viewer .dr-viewer-action { display: none !important; }
-  body.dr-print-viewer .dr-viewer-pages { position: absolute; left: 0; top: 0; width: 100%; }
-  .dr-viewer-pages img { break-after: page; width: 100% !important; box-shadow: none !important; }
-}
-`;
-
 /**
  * @param findingFromPage  when set (internal team), each page offers annotations and "create finding from this page" (PRD FND-02, DOC-08)
  */
@@ -335,7 +315,6 @@ export function DocumentViewer({
       }
       destroyOnHidden
     >
-      <style>{PRINT_CSS}</style>
       {loading && (
         <Flex justify="center" style={{ padding: 48 }}>
           <Spin />

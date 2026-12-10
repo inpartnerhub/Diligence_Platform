@@ -6,7 +6,7 @@
 	encode zstd gzip
 
 	request_body {
-		max_size 105MB
+		max_size 110MB
 	}
 
 	header {
@@ -34,7 +34,7 @@
 	}
 
 	@public_keycloak {
-		path /realms/diligence* /resources/* /js/*
+		path /realms/diligence /realms/diligence/* /resources/* /js/*
 	}
 
 	handle @public_keycloak {

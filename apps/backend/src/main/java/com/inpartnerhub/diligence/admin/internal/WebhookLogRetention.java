@@ -40,7 +40,8 @@ class WebhookLogRetention {
         this.clock = clock;
     }
 
-    @Scheduled(cron = "${diligence.webhooks.log-retention-cron:0 30 2 * * *}")
+    @Scheduled(cron = "${diligence.webhooks.log-retention-cron:0 30 2 * * *}",
+            zone = "${diligence.webhooks.log-retention-zone:Asia/Jakarta}")
     @SchedulerLock(name = "webhook-log-retention", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     @Transactional
     public void deleteExpired() {

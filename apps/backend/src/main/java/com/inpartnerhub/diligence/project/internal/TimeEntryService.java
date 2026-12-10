@@ -52,7 +52,7 @@ class TimeEntryService {
 
     TimeEntry recordTime(UUID projectId, WorkstreamType workstreamType, LocalDate entryDate, BigDecimal hours,
             String description) {
-        var project = access.editable(projectId);
+        var project = access.active(projectId);
         validateWorkstream(projectId, workstreamType);
         validateHours(hours);
 
@@ -136,7 +136,7 @@ class TimeEntryService {
 
     TimeEntry update(UUID projectId, UUID entryId, WorkstreamType workstreamType, LocalDate entryDate,
             BigDecimal hours, String description) {
-        var project = access.editable(projectId);
+        var project = access.active(projectId);
         validateWorkstream(projectId, workstreamType);
         validateHours(hours);
 
@@ -161,7 +161,7 @@ class TimeEntryService {
     }
 
     void delete(UUID projectId, UUID entryId) {
-        var project = access.editable(projectId);
+        var project = access.active(projectId);
         var entry = timeEntries.findById(entryId)
                 .orElseThrow(() -> new ResourceNotFoundException("TimeEntry", entryId));
         if (!entry.getProjectId().equals(projectId)) {

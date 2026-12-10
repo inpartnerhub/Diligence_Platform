@@ -54,7 +54,7 @@ class DocumentClauseServiceTest {
         when(access.visibleFolders(any())).thenReturn(List.of(folder));
         when(access.folder(any(), any())).thenReturn(folder);
         when(documents.findById(docId)).thenReturn(Optional.of(doc));
-        when(documents.findByProjectId(PROJECT)).thenReturn(List.of(doc));
+        when(documents.findAllById(any())).thenReturn(List.of(doc));
         when(clauses.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -128,5 +128,12 @@ class DocumentClauseServiceTest {
         var extracted = service.triggerExtraction(PROJECT, docId);
         assertThat(extracted).hasSize(1);
         assertThat(extracted.get(0).getClauseType()).isEqualTo("ASSIGNMENT");
+    }
+
+    @Test
+    void observersCannotTriggerExtraction() {
+        when(access.writableProject(PROJECT)).thenReturn(context(ProjectRole.OBSERVER));
+        assertThatThrownBy(() -> service.triggerExtraction(PROJECT, docId))
+                .isInstanceOf(AccessDeniedException.class);
     }
 }

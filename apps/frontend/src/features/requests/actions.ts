@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { sanitizeOptionalText, validateRequiredText } from "@/lib/security/inputSanitizer";
@@ -25,6 +26,7 @@ async function attempt<T>(call: () => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, data: await call() };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message };
     }
@@ -52,6 +54,7 @@ export async function createItem(projectId: string, input: ItemInput): Promise<R
       apiFetch<RequestItem>(base(projectId), { method: "POST", body: sanitizedInput }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -75,6 +78,7 @@ export async function updateItem(
       apiFetch<RequestItem>(item(projectId, itemId), { method: "PUT", body: sanitizedInput }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -149,6 +153,7 @@ export async function addComment(
       }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }

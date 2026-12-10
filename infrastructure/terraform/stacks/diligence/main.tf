@@ -143,6 +143,7 @@ resource "aws_secretsmanager_secret_version" "backend_infrastructure" {
     REDIS_HOST     = module.redis.primary_endpoint
     REDIS_USERNAME = module.redis.users.backend.username
     REDIS_PASSWORD = module.redis.users.backend.password
+    S3_BUCKET      = module.object_storage.bucket_name
   })
 }
 

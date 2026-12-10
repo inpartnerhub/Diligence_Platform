@@ -23,8 +23,10 @@ reclaims it.
    A growing `PENDING` count with no `PROCESSING` means no worker is consuming.
 2. Stuck locks: `SELECT id, document_id, version_id, attempts, locked_at, last_error FROM dr.ingestion_job
    WHERE status = 'PROCESSING' AND locked_at < now() - interval '10 minutes'`.
-3. Permanently failed jobs: `SELECT id, document_id, version_id, attempts, last_error FROM dr.ingestion_job
-   WHERE status = 'FAILED'`.
+3. Permanently failed jobs and failed document scans:
+   `SELECT id, document_id, version_id, attempts, last_error FROM dr.ingestion_job WHERE status = 'FAILED'`, and
+   `SELECT id, document_id, version_number, scan_status, uploaded_at FROM dr.document_version WHERE scan_status = 'FAILED'`
+   (completed/unrecoverable pipeline runs remove the queue row and mark the version `FAILED`).
 4. `diligence-ingestion` pod is running and ready; backend logs for `IngestionPipeline` /
    `Unexpected failure processing ingestion job`; health of ClamAV, Tika and Gotenberg.
 

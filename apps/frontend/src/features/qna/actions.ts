@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { sanitizeOptionalText, validateRequiredText } from "@/lib/security/inputSanitizer";
@@ -19,6 +20,7 @@ async function attempt<T>(call: () => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, data: await call() };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message };
     }
@@ -45,6 +47,7 @@ export async function createQuestion(projectId: string, input: QuestionInput): P
       apiFetch<Question>(base(projectId), { method: "POST", body: sanitizedInput }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -61,6 +64,7 @@ export async function updateQuestion(
       apiFetch<Question>(one(projectId, questionId), { method: "PUT", body: sanitizedInput }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -94,6 +98,7 @@ export async function answerQuestion(projectId: string, questionId: string, body
       }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }

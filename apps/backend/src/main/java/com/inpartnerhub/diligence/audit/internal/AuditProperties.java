@@ -14,10 +14,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 record AuditProperties(Duration retention) {
 
     static final Duration DEFAULT_RETENTION = Duration.ofDays(1095);
+    static final Duration MINIMUM_RETENTION = Duration.ofDays(365);
 
     AuditProperties {
         if (retention == null || retention.isNegative() || retention.isZero()) {
             retention = DEFAULT_RETENTION;
+        } else if (retention.compareTo(MINIMUM_RETENTION) < 0) {
+            throw new IllegalArgumentException(
+                    "diligence.audit.retention must be at least 365 days, got " + retention);
         }
     }
 }

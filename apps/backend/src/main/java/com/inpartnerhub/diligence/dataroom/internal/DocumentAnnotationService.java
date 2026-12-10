@@ -3,6 +3,7 @@ package com.inpartnerhub.diligence.dataroom.internal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -57,13 +58,24 @@ class DocumentAnnotationService {
         }
         // Workstream scope: an analyst limited to a subset of workstreams must not see annotations on documents
         // outside those workstreams. Silently drop annotations whose document is not in a folder the caller covers.
-        var visibleFolderIds = access.visibleFolders(context).stream().map(Folder::getId).toList();
+        var visibleFolderIds = access.visibleFolders(context).stream()
+                .map(Folder::getId)
+                .collect(Collectors.toSet());
         if (visibleFolderIds.isEmpty()) {
             return List.of();
         }
+        var found = annotations.findByProjectIdAndFindingIdOrderByCreatedAtAsc(projectId, findingId);
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        var docIds = found.stream().map(DocumentAnnotation::getDocumentId).collect(Collectors.toSet());
         var documentFolders = new HashMap<UUID, UUID>();
-        documents.findByProjectId(projectId).forEach(d -> documentFolders.put(d.getId(), d.getFolderId()));
-        return annotations.findByProjectIdAndFindingIdOrderByCreatedAtAsc(projectId, findingId).stream()
+        documents.findAllById(docIds).forEach(d -> {
+            if (projectId.equals(d.getProjectId())) {
+                documentFolders.put(d.getId(), d.getFolderId());
+            }
+        });
+        return found.stream()
                 .filter(a -> visibleFolderIds.contains(documentFolders.get(a.getDocumentId())))
                 .toList();
     }

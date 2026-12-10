@@ -92,6 +92,12 @@ spec:
         - { protocol: TCP, port: 9998 } # Tika
         - { protocol: TCP, port: 3000 } # Gotenberg
         - { protocol: TCP, port: 3310 } # ClamAV
+    # Internal Keycloak service in diligence-keycloak-<env> (IDP_BASE_URL).
+    - to:
+        - namespaceSelector: { matchLabels: { app.kubernetes.io/part-of: diligence } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: keycloak } }
+      ports:
+        - { protocol: TCP, port: 8080 }
 ---
 # Managed data stores inside the environment's VPC (RDS, ElastiCache). Each overlay sets its VPC CIDR; the base value
 # matches nothing (#180).

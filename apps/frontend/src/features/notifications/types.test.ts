@@ -6,7 +6,13 @@ describe("notifications", () => {
   it("only follows application paths", () => {
     expect(safeLink("/projects/1/requests?item=2")).toBe("/projects/1/requests?item=2");
     expect(safeLink("//evil.example")).toBeNull();
+    expect(safeLink("///evil.example")).toBeNull();
+    expect(safeLink("/\\evil.example")).toBeNull();
+    expect(safeLink("/\t//evil.example")).toBeNull();
+    expect(safeLink("/\n//evil.example")).toBeNull();
     expect(safeLink("https://evil.example")).toBeNull();
+    expect(safeLink("javascript:alert(1)")).toBeNull();
+    expect(safeLink("/" + "a".repeat(1024))).toBeNull();
     expect(safeLink(null)).toBeNull();
   });
 

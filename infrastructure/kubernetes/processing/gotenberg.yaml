@@ -73,13 +73,4 @@ metadata:
 spec:
   selector: { app.kubernetes.io/name: gotenberg }
   ports: [{ name: http, port: 3000, targetPort: http }]
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: gotenberg
-  namespace: diligence-processing
-spec:
-  minAvailable: 1
-  selector:
-    matchLabels: { app.kubernetes.io/name: gotenberg }
+# Re-add a PodDisruptionBudget (minAvailable: 1) if replicas >= 2; with replicas: 1 it blocks voluntary node drains.

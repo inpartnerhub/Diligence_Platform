@@ -34,6 +34,7 @@ class ClamAvScanner implements ContentScanner, HealthIndicator {
     private static final int CHUNK = 64 * 1024;
     private static final int CONNECT_TIMEOUT_MS = 5_000;
     private static final int READ_TIMEOUT_MS = 180_000;
+    private static final int MAX_REPLY_BYTES = 4096;
 
     private final IngestionProperties properties;
     private final String effectiveMode;
@@ -129,12 +130,20 @@ class ClamAvScanner implements ContentScanner, HealthIndicator {
         throw new ScanException("ClamAV refused the file: " + text, false, null);
     }
 
-    private static String readReply(InputStream in) throws IOException {
+    static String readReply(InputStream in) throws IOException {
         var reply = new ByteArrayOutputStream();
-        int b;
-        while ((b = in.read()) > 0) { // NUL-terminated (z-prefixed command)
+        while (true) {
+            int b = in.read();
+            if (b == -1) {
+                throw new IOException("ClamAV closed connection before replying");
+            }
+            if (b == 0) { // NUL-terminated (z-prefixed command)
+                return reply.toString(StandardCharsets.US_ASCII);
+            }
+            if (reply.size() >= MAX_REPLY_BYTES) {
+                throw new IOException("ClamAV reply exceeded " + MAX_REPLY_BYTES + " bytes");
+            }
             reply.write(b);
         }
-        return reply.toString(StandardCharsets.US_ASCII);
     }
 }

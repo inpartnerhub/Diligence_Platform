@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 type Params = Promise<{ projectId: string }>;
 
 /** Export post-closing remediation schedule as CSV (PRD FND-05). */
-export async function GET(_request: NextRequest, { params }: Readonly<{ params: Params }>) {
+export async function GET(request: NextRequest, { params }: Readonly<{ params: Params }>) {
   const { projectId } = await params;
-  return proxyGet(`/api/v1/projects/${segment(projectId)}/findings/remediation/export`);
+  return proxyGet(`/api/v1/projects/${segment(projectId)}/findings/remediation/export`, "", request.signal);
 }

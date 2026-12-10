@@ -49,6 +49,7 @@ export async function apiFetch<T>(path: `/api/${string}`, options: RequestOption
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: init.cache ?? "no-store",
+    signal: init.signal ?? AbortSignal.timeout(30_000),
   });
 
   if (!response.ok) {

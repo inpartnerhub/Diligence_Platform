@@ -50,6 +50,16 @@ export const serverEnv = {
   get redisUrl(): string {
     return required("REDIS_URL", process.env.REDIS_URL);
   },
+  get redisPassword(): string | undefined {
+    return process.env.REDIS_PASSWORD || undefined;
+  },
+  /** Server-side Sentry DSN, read at runtime so container builds without build-time env vars still work. */
+  get sentryDsn(): string {
+    return process.env.SENTRY_DSN || process.env["NEXT_PUBLIC_SENTRY_DSN"] || "";
+  },
+  get appEnvironment(): string {
+    return process.env.APP_ENVIRONMENT || process.env["NEXT_PUBLIC_APP_ENVIRONMENT"] || "local";
+  },
   /** Cookies get the Secure flag whenever the app is served over HTTPS. */
   get secureCookies(): boolean {
     return this.appBaseUrl.startsWith("https://");

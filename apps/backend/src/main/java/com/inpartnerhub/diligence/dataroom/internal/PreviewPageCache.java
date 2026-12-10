@@ -6,9 +6,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+
+import jakarta.annotation.PreDestroy;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +53,7 @@ class PreviewPageCache {
     private final Counter hits;
     private final Counter misses;
     private final Map<Key, Entry> entries = new LinkedHashMap<>(64, 0.75f, true);
+    private final Set<Key> inFlight = ConcurrentHashMap.newKeySet();
     private long bytes;
 
     @Autowired
@@ -81,11 +88,27 @@ class PreviewPageCache {
         }
         for (var next = page + 1; next <= Math.min(pageCount, page + properties.prefetchPages()); next++) {
             var nextKey = new Key(projectId, versionId, next);
-            if (cached(nextKey) == null) {
-                prefetcher.execute(() -> prefetch(nextKey));
+            if (cached(nextKey) == null && inFlight.add(nextKey)) {
+                try {
+                    prefetcher.execute(() -> prefetch(nextKey));
+                } catch (RejectedExecutionException ex) {
+                    inFlight.remove(nextKey);
+                    log.debug("Prefetch rejected for preview page {} of version {}: {}", nextKey.page(),
+                            nextKey.versionId(), ex.getMessage());
+                } catch (RuntimeException ex) {
+                    inFlight.remove(nextKey);
+                    throw ex;
+                }
             }
         }
         return png;
+    }
+
+    @PreDestroy
+    void shutdown() {
+        if (prefetcher instanceof ExecutorService executor) {
+            executor.shutdownNow();
+        }
     }
 
     /** Drops every cached page of a project, e.g. when its data room is purged (ADM-06). */
@@ -136,6 +159,8 @@ class PreviewPageCache {
         } catch (RuntimeException ex) {
             log.debug("Prefetching preview page {} of version {} failed: {}", key.page(), key.versionId(),
                     ex.getMessage());
+        } finally {
+            inFlight.remove(key);
         }
     }
 

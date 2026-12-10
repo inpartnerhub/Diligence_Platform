@@ -350,6 +350,24 @@ class FindingServiceTest {
         as(ProjectRole.CLIENT);
         assertThatThrownBy(() -> service.updateRemediation(PROJECT, finding.getId(), rem))
                 .isInstanceOf(AccessDeniedException.class);
+
+        // Archived findings cannot have remediation updated
+        as(ProjectRole.PARTNER);
+        var archived = existing(ME, FindingStatus.ARCHIVED);
+        assertThatThrownBy(() -> service.updateRemediation(PROJECT, archived.getId(), rem))
+                .isInstanceOf(ResourceConflictException.class);
+
+        // Released findings can only have remediation updated by partners (matching RLS)
+        var released = existing(ME, FindingStatus.RELEASED);
+        as(ProjectRole.PROJECT_MANAGER);
+        assertThatThrownBy(() -> service.updateRemediation(PROJECT, released.getId(), rem))
+                .isInstanceOf(AccessDeniedException.class);
+        as(ProjectRole.ANALYST);
+        assertThatThrownBy(() -> service.updateRemediation(PROJECT, released.getId(), rem))
+                .isInstanceOf(AccessDeniedException.class);
+        as(ProjectRole.PARTNER);
+        assertThat(service.updateRemediation(PROJECT, released.getId(), rem).getRemediationStatus())
+                .isEqualTo(RemediationStatus.IN_PROGRESS);
     }
 
     @Test

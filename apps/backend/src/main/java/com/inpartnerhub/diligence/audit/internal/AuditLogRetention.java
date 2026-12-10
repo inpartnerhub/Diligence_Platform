@@ -2,10 +2,14 @@ package com.inpartnerhub.diligence.audit.internal;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
@@ -23,10 +27,17 @@ class AuditLogRetention {
 
     private final JdbcTemplate jdbc;
     private final AuditProperties properties;
+    private final TransactionTemplate transactions;
 
-    AuditLogRetention(JdbcTemplate jdbc, AuditProperties properties) {
+    AuditLogRetention(JdbcTemplate jdbc, AuditProperties properties, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.properties = properties;
+        this.transactions = new TransactionTemplate(transactionManager);
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void ensurePartitionsOnStartup() {
+        transactions.executeWithoutResult(status -> jdbc.execute("SELECT audit.ensure_partitions()"));
     }
 
     @Scheduled(cron = "${diligence.audit.partition-maintenance-cron:0 15 3 * * *}",

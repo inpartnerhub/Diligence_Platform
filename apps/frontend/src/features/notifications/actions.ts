@@ -1,17 +1,27 @@
 "use server";
 
+import { unstable_rethrow } from "next/navigation";
+
 import type { Page } from "@/features/admin/types";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { withQuery } from "@/lib/api/query";
+import { getSession } from "@/lib/auth/session";
 import { logError } from "@/lib/log";
 
 import type { InboxEntry, NotificationPreference } from "./types";
 
 /** Unread count for the header bell; 0 when the backend cannot be reached (the bell must never break a page). */
 export async function unreadCount(): Promise<number> {
+  const session = await getSession();
+  if (!session) return 0;
   try {
-    return (await apiFetch<{ unread: number }>("/api/v1/me/notifications/unread-count")).unread;
+    return (
+      await apiFetch<{ unread: number }>("/api/v1/me/notifications/unread-count", {
+        accessToken: session.accessToken,
+      })
+    ).unread;
   } catch (error) {
+    unstable_rethrow(error);
     if (!(error instanceof ApiError)) logError("Unread count failed", error);
     return 0;
   }
@@ -41,6 +51,7 @@ export async function savePreferences(
     });
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error);
     logError("Saving notification preferences failed", error);
     return { ok: false };
   }

@@ -11,7 +11,7 @@ logs, the last change to the Ingress) before the backend.
 1. Pods: `kubectl -n diligence get pods -l app.kubernetes.io/name=diligence-backend` — CrashLoopBackOff, OOMKilled?
 2. Logs: `kubectl -n diligence logs deploy/diligence-backend --since=15m` (structured JSON to stdout). Look for
    `UpstreamServiceException` (Tika, Gotenberg, ClamAV), Flyway errors, `HikariPool … Connection is not available`.
-3. Dependencies: readiness probe `/actuator/health/readiness` on the management port 8081 lists PostgreSQL and Redis.
+3. Dependencies: readiness probe `/actuator/health/readiness` on the management port 8081 checks PostgreSQL (`db`) and `readinessState` (use `/actuator/health` for full component status including Redis, S3, and `avScannerHealthIndicator`).
 4. Recent change? `kubectl -n diligence rollout history deploy/diligence-backend`.
 
 ## Mitigate

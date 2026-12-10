@@ -1,5 +1,7 @@
 // Mirrors the backend DTOs in com.inpartnerhub.diligence.notification.internal.
 
+import { safeRelativePath } from "@/lib/security/safePath";
+
 export const NOTIFICATION_TYPES = [
   "REQUEST_RELEASED",
   "REQUEST_SUBMITTED",
@@ -39,7 +41,7 @@ export interface NotificationPreference {
 
 /** Only application paths are followed from a notification (never external URLs). */
 export function safeLink(link: string | null): string | null {
-  return link !== null && link.startsWith("/") && !link.startsWith("//") ? link : null;
+  return safeRelativePath(link);
 }
 
 /** Message key per type; REQUEST_REVIEWED has separate texts for closed and rejected items. */

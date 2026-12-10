@@ -41,15 +41,26 @@ class RowLevelSecurityTransactionManager extends JpaTransactionManager {
         super.doBegin(transaction, definition);
         var holder = (EntityManagerHolder) TransactionSynchronizationManager.getResource(obtainEntityManagerFactory());
         var entityManager = holder.getEntityManager();
-        var user = currentUserProvider.currentUser();
-        var userId = user.map(u -> u.id().toString()).orElse("");
-        var role = roleFor(user);
+        try {
+            var user = currentUserProvider.currentUser();
+            var userId = user.map(u -> u.id().toString()).orElse("");
+            var role = roleFor(user);
 
-        entityManager.createNativeQuery("SET LOCAL ROLE " + DATABASE_ROLE).executeUpdate();
-        entityManager.createNativeQuery("SELECT set_config('app.user_id', :userId, true), set_config('app.role', :role, true)")
-                .setParameter("userId", userId)
-                .setParameter("role", role)
-                .getSingleResult();
+            entityManager.createNativeQuery("SET LOCAL ROLE " + DATABASE_ROLE).executeUpdate();
+            entityManager.createNativeQuery("SELECT set_config('app.user_id', :userId, true), set_config('app.role', :role, true)")
+                    .setParameter("userId", userId)
+                    .setParameter("role", role)
+                    .getSingleResult();
+        } catch (RuntimeException | Error ex) {
+            try {
+                if (entityManager.getTransaction().isActive()) {
+                    entityManager.getTransaction().rollback();
+                }
+            } finally {
+                doCleanupAfterCompletion(transaction);
+            }
+            throw ex;
+        }
     }
 
     /**

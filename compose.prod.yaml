@@ -57,6 +57,9 @@ services:
     depends_on:
       frontend: { condition: service_healthy }
       keycloak: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2019/config/ >/dev/null || exit 1"]
     networks: [internal]
 
   postgres:
@@ -113,13 +116,13 @@ services:
       - redis-data:/data
     healthcheck:
       <<: *healthcheck
-      test: ["CMD-SHELL", "redis-cli -a $${REDIS_PASSWORD} --no-auth-warning ping | grep PONG"]
+      test: ["CMD-SHELL", 'redis-cli -a "$${REDIS_PASSWORD}" --no-auth-warning ping | grep PONG']
     networks: [internal]
 
   keycloak:
     <<: *hardening
     image: ghcr.io/inpartnerhub/diligence-keycloak:${KEYCLOAK_IMAGE_TAG:-main}
-    mem_limit: ${KEYCLOAK_MEM_LIMIT:-512m}
+    mem_limit: ${KEYCLOAK_MEM_LIMIT:-768m}
     command: ["start", "--optimized", "--import-realm", "--http-port=8080", "--management-port=9000"]
     environment:
       JAVA_OPTS_APPEND: ${KEYCLOAK_JAVA_OPTS:--Xms128m -Xmx320m}
@@ -127,6 +130,8 @@ services:
       KC_DB_URL: jdbc:postgresql://postgres:5432/${KEYCLOAK_DB_NAME:-keycloak}
       KC_DB_USERNAME: ${KEYCLOAK_DB_USER:-keycloak}
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env.prod}
+      KC_DB_POOL_MAX_SIZE: ${KEYCLOAK_DB_POOL_MAX_SIZE:-15}
+      KC_DB_POOL_MIN_SIZE: "2"
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env.prod}
       KC_HEALTH_ENABLED: "true"
@@ -135,7 +140,14 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME: https://${AUTH_DOMAIN:?set AUTH_DOMAIN in .env.prod}
+      KC_HOSTNAME_ADMIN: http://127.0.0.1:8180
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      KC_SMTP_FROM: ${KC_SMTP_FROM:-no-reply@diligence.local}
       # Per-environment redirect/post-logout URIs and web origin for the diligence-web client (#169, ADR-0009): the
       # realm uses ${DILIGENCE_WEB_BASE_URL:http://localhost:3000} placeholders, resolved here from APP_DOMAIN so
       # staging/prod never import localhost URIs (Keycloak would otherwise reject the real sign-in redirect).
@@ -185,6 +197,8 @@ services:
       CLAMAV_HOST: ${CLAMAV_HOST:-}
       OCR_LANGUAGES: ${OCR_LANGUAGES:-eng+ind}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      DB_STATEMENT_TIMEOUT: ${DB_STATEMENT_TIMEOUT:-30s}
+      DB_IDLE_IN_TX_TIMEOUT: ${DB_IDLE_IN_TX_TIMEOUT:-60s}
       HTTP_MAX_CONCURRENT_UPLOADS: ${HTTP_MAX_CONCURRENT_UPLOADS:-2}
       PREVIEW_CACHE_MAX_SIZE: ${PREVIEW_CACHE_MAX_SIZE:-32MB}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-diligence}
@@ -217,9 +231,14 @@ services:
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env.prod}
       WEBHOOK_KEY_ENCRYPTION_KEY: ${WEBHOOK_KEY_ENCRYPTION_KEY:?set WEBHOOK_KEY_ENCRYPTION_KEY in .env.prod}
+      WEBHOOK_KEY_ENCRYPTION_KEY_PREVIOUS: ${WEBHOOK_KEY_ENCRYPTION_KEY_PREVIOUS:-}
       USER_RATE_LIMIT_ENABLED: ${USER_RATE_LIMIT_ENABLED:-true}
       API_DOCS_ENABLED: "false"
       SENTRY_DSN: ${SENTRY_DSN:-}
+    healthcheck:
+      <<: *healthcheck
+      start_period: 90s
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/127.0.0.1/8081 && printf "GET /actuator/health/readiness HTTP/1.0\r\n\r\n" >&3 && grep -q "\"UP\"" <&3']
     # Loopback-only management port (/actuator/health, /actuator/prometheus) for host monitoring or SSH tunnel.
     ports:
       - "127.0.0.1:8081:8081"
@@ -242,6 +261,7 @@ services:
       keycloak: { condition: service_healthy }
     environment:
       NODE_OPTIONS: ${FRONTEND_NODE_OPTS:---max-old-space-size=256}
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-prod}
       APP_BASE_URL: https://${APP_DOMAIN}
       API_BASE_URL: http://backend:8080
       TRUSTED_PROXY_HOPS: "1"
@@ -252,7 +272,9 @@ services:
       OIDC_ALLOW_HTTP: "false"
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env.prod}
       SESSION_ENCRYPTION_KEY: ${SESSION_ENCRYPTION_KEY:?set SESSION_ENCRYPTION_KEY in .env.prod}
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      SESSION_ENCRYPTION_KEY_PREVIOUS: ${SESSION_ENCRYPTION_KEY_PREVIOUS:-}
+      REDIS_URL: redis://redis:6379/1
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env.prod}
       SENTRY_DSN: ${SENTRY_DSN:-}
     networks: [internal]
 
@@ -300,17 +322,31 @@ services:
     profiles: [processing]
     image: ghcr.io/inpartnerhub/diligence-clamav:${PROCESSING_IMAGE_TAG:-main}
     mem_limit: 2560m
+    user: "10100:10100"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        if [ ! -f /var/lib/clamav/main.cvd ] && [ ! -f /var/lib/clamav/main.cld ]; then
+          freshclam --config-file=/etc/clamav-config/freshclam.conf --foreground
+        fi
+        freshclam --config-file=/etc/clamav-config/freshclam.conf --daemon &
+        exec clamd --config-file=/etc/clamav-config/clamd.conf
+    # Authoritative config is mounted at /etc/clamav-config/{clamd,freshclam}.conf (no root /init).
+    # CLAMD_CONF_AlertExceedsMax and CLAMD_CONF_AlertEncryptedArchive remain for CI policy check compatibility.
     environment:
-      CLAMD_CONF_StreamMaxLength: 100M
-      CLAMD_CONF_MaxFileSize: 100M
       CLAMD_CONF_AlertExceedsMax: "yes"
       CLAMD_CONF_AlertEncryptedArchive: "yes"
-      CLAMD_CONF_AlertEncryptedDoc: "no"
-      # Reload signatures in place so memory stays at one copy (~1 GiB) instead of doubling to ~2 GiB during the daily
-      # freshclam reload — matches infrastructure/kubernetes/processing/clamav.yaml and keeps headroom under mem_limit.
-      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    tmpfs:
+      - /tmp:size=128m,uid=10100,gid=10100
     volumes:
+      - ./infrastructure/docker/clamav/clamd.conf:/etc/clamav-config/clamd.conf:ro
+      - ./infrastructure/docker/clamav/freshclam.conf:/etc/clamav-config/freshclam.conf:ro
       - clamav-data:/var/lib/clamav
+    healthcheck:
+      <<: *healthcheck
+      start_period: 180s
+      test: ["CMD", "clamdscan", "--config-file=/etc/clamav-config/clamd.conf", "--ping", "1"]
     networks: [internal]
 
   tika:

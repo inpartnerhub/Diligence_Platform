@@ -39,6 +39,8 @@ import io.micrometer.core.instrument.MeterRegistry;
         "diligence.events.retry.max-attempts=3",
         // The scheduled runs stay out of the way; the test calls the job itself.
         "diligence.events.retry.interval=1h",
+        // The test invokes the job several times in a row; the production lock floor would skip those runs.
+        "diligence.events.retry.lock-at-least-for=PT0S",
         "diligence.events.metrics-interval=1h"
 })
 @Import({ TestContainersConfiguration.class, FailedEventRetryIntegrationTest.Listeners.class })

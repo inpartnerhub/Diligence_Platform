@@ -128,7 +128,9 @@ export function QnaView({
       dataIndex: "dueDate",
       width: 120,
       render: (value: string | null) =>
-        value ? format.dateTime(new Date(`${value}T00:00:00`), { dateStyle: "medium" }) : null,
+        value
+          ? format.dateTime(new Date(`${value}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" })
+          : null,
     },
   ];
 
@@ -513,7 +515,10 @@ function QuestionDrawer({
               )}
               {question.dueDate && (
                 <Descriptions.Item label={t("dueDate")}>
-                  {format.dateTime(new Date(`${question.dueDate}T00:00:00`), { dateStyle: "medium" })}
+                  {format.dateTime(new Date(`${question.dueDate}T00:00:00Z`), {
+                    dateStyle: "medium",
+                    timeZone: "UTC",
+                  })}
                 </Descriptions.Item>
               )}
               {detail.references.requestItemNumber && (

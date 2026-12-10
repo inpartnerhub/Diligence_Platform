@@ -1,6 +1,7 @@
 package com.inpartnerhub.diligence.dataroom.internal;
 
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import com.inpartnerhub.diligence.dataroom.DocumentStorage;
 
+import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -102,7 +104,11 @@ class S3DocumentStorage implements DocumentStorage {
         S3Client s3Client(ObjectStorageProperties properties) {
             var builder = S3Client.builder()
                     .region(Region.of(properties.region()))
-                    .forcePathStyle(properties.pathStyle());
+                    .forcePathStyle(properties.pathStyle())
+                    .overrideConfiguration(ClientOverrideConfiguration.builder()
+                            .apiCallAttemptTimeout(Duration.ofSeconds(60))
+                            .apiCallTimeout(Duration.ofMinutes(3))
+                            .build());
             if (properties.endpoint() != null) {
                 builder.endpointOverride(properties.endpoint());
             }

@@ -54,7 +54,7 @@ class TimeEntryServiceTest {
     @BeforeEach
     void setUp() {
         when(access.visible(projectId)).thenReturn(testProject);
-        when(access.editable(projectId)).thenReturn(testProject);
+        when(access.active(projectId)).thenReturn(testProject);
         when(currentUser.requireCurrentUser()).thenReturn(new AuthenticatedUser(userId, "consultant", "consultant@example.com", "Consultant", Set.of(Role.ANALYST)));
         when(workstreams.findByProjectIdOrderByType(projectId)).thenReturn(List.of(finWorkstream));
         when(timeEntries.save(any(TimeEntry.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -74,6 +74,7 @@ class TimeEntryServiceTest {
         assertThat(entry.getDescription()).isEqualTo("Financial model review");
 
         var captor = ArgumentCaptor.forClass(TimeEntryCreated.class);
+        verify(access).active(projectId);
         verify(events).publishEvent(captor.capture());
         assertThat(captor.getValue().projectId()).isEqualTo(projectId);
         assertThat(captor.getValue().workstreamType()).isEqualTo(WorkstreamType.FINANCIAL);

@@ -66,6 +66,7 @@ class UserAdministrationService {
         return users.findById(id).orElseThrow(() -> new ResourceNotFoundException("User", id));
     }
 
+    @RequiresRecentSignIn("inviting a user")
     UserAccount invite(InviteCommand command) {
         var email = command.email().strip().toLowerCase(java.util.Locale.ROOT);
         if (users.existsByEmailIgnoreCase(email)) {
@@ -81,14 +82,14 @@ class UserAdministrationService {
             identity.replaceRole(userId, command.role());
             identity.sendRequiredActionsEmail(userId, requiredActions(command.role()));
             var displayName = (command.firstName() + " " + command.lastName()).strip();
-            var account = users.save(UserAccount.invited(userId, command.organizationId(), email, displayName,
+            var account = users.saveAndFlush(UserAccount.invited(userId, command.organizationId(), email, displayName,
                     command.role(), command.locale()));
             invitations.save(new Invitation(userId, email, command.organizationId(), command.role(),
                     metadata.actorId(), properties.invitationLifespan()));
             events.publishEvent(new UserInvited(userId, command.organizationId(), command.role(), metadata));
             return account;
         } catch (RuntimeException ex) {
-            log.warn("Invitation of {} failed; removing identity {}", email, userId);
+            log.warn("Invitation failed; removing identity {}", userId);
             identity.deleteUser(userId);
             throw ex;
         }
@@ -107,6 +108,7 @@ class UserAdministrationService {
         return account;
     }
 
+    @RequiresRecentSignIn("changing a user's account status")
     UserAccount setEnabled(UUID id, boolean enabled) {
         var account = get(id);
         identity.setEnabled(id, enabled);

@@ -1,5 +1,7 @@
 package com.inpartnerhub.diligence.project.internal;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -125,12 +127,14 @@ class TimeEntryController {
     ResponseEntity<StreamingResponseBody> export(
             @PathVariable UUID projectId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        StreamingResponseBody body = outputStream -> {
-            try (var writer = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8)) {
-                timeEntries.exportCsv(projectId, from, to, writer);
-            }
-        };
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to)
+            throws IOException {
+        var buffer = new ByteArrayOutputStream();
+        try (var writer = new OutputStreamWriter(buffer, StandardCharsets.UTF_8)) {
+            timeEntries.exportCsv(projectId, from, to, writer);
+        }
+        var bytes = buffer.toByteArray();
+        StreamingResponseBody body = outputStream -> outputStream.write(bytes);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, "text/csv;charset=UTF-8")

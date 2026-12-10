@@ -39,7 +39,7 @@ Measured with `docker stats` on the six core containers (documents/AV/SMTP exter
 | Container | Idle RAM | Heap / note |
 |---|---|---|
 | backend | ~624 MiB | `-Xmx448m` + SerialGC; climbs toward its 768m limit during report generation |
-| keycloak | ~530 MiB | `-Xmx320m`; Quarkus off-heap keeps it ~530 MiB even capped — do not set its limit below 512m |
+| keycloak | ~530 MiB | `-Xmx320m`; Quarkus off-heap keeps it ~530 MiB even capped — do not set its limit below 640m |
 | frontend | ~84 MiB | node `--max-old-space-size=192` |
 | postgres | ~64 MiB | — |
 | redis | ~37 MiB | — |
@@ -71,9 +71,9 @@ chmod 600 .env.prod
 Generate strong random secrets and fill `.env.prod`:
 
 ```bash
-openssl rand -hex 32     # KEYCLOAK_ADMIN_CLIENT_SECRET, OIDC_CLIENT_SECRET
+openssl rand -hex 32     # KEYCLOAK_ADMIN_CLIENT_SECRET, OIDC_CLIENT_SECRET, DB/Redis passwords (URL-safe without percent-encoding)
 openssl rand -base64 48  # SESSION_SECRET
-openssl rand -base64 32  # SESSION_ENCRYPTION_KEY, WEBHOOK_KEY_ENCRYPTION_KEY, DB/Redis passwords
+openssl rand -base64 32  # SESSION_ENCRYPTION_KEY, WEBHOOK_KEY_ENCRYPTION_KEY
 ```
 
 Pin immutable GHCR image tags (`IMAGE_TAG`, `KEYCLOAK_IMAGE_TAG`) to the `sha-<commit>` output from CI on `main`, and configure `APP_DOMAIN`, `AUTH_DOMAIN`, `ACME_EMAIL`, S3 credentials, `SMTP_*`, and `SENTRY_DSN` in `.env.prod`. The default `CLAMAV_MODE=required` fails closed on uploads until you either set `CLAMAV_MODE=external` (external/S3 scanning active) or enable `--profile processing` (`CLAMAV_MODE=clamav`, `CLAMAV_HOST=clamav`). Defaults in `.env.prod.example` size the stack for a 2 vCPU / 4 GiB VPS (`HTTP_MAX_CONCURRENT_UPLOADS=2`, `DB_POOL_SIZE=10`); uncomment the 4 vCPU / 8 GiB preset when scaling up.

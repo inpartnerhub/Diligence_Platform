@@ -42,7 +42,7 @@ export function proxy(request: NextRequest) {
     nonce,
     development: process.env.NODE_ENV === "development",
     issuer: process.env.OIDC_ISSUER,
-    sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    sentryDsn: process.env.SENTRY_DSN || process.env["NEXT_PUBLIC_SENTRY_DSN"],
   });
   // Next.js reads the nonce from the request's CSP. The session may still turn out to be expired server-side; pass
   // the requested path along so the login redirect can bring the user back here (see requireSession).

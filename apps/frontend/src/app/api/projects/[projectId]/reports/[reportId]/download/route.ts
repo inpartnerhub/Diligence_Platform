@@ -17,5 +17,6 @@ export async function GET(request: NextRequest, { params }: Readonly<{ params: P
   return proxyGet(
     `/api/v1/projects/${segment(projectId)}/reports/${segment(reportId)}/download`,
     `?format=${format}`,
+    request.signal,
   );
 }

@@ -197,7 +197,10 @@ export function RequestItemDrawer({
               <Descriptions.Item label={t("wave")}>{item.wave}</Descriptions.Item>
               <Descriptions.Item label={t("dueDate")}>
                 {item.dueDate
-                  ? format.dateTime(new Date(`${item.dueDate}T00:00:00`), { dateStyle: "medium" })
+                  ? format.dateTime(new Date(`${item.dueDate}T00:00:00Z`), {
+                      dateStyle: "medium",
+                      timeZone: "UTC",
+                    })
                   : "—"}
               </Descriptions.Item>
               <Descriptions.Item label={t("assignee")}>

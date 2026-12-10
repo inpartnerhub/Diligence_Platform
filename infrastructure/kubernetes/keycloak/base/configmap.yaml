@@ -12,4 +12,5 @@ data:
   KC_EVENT_METRICS_USER_ENABLED: "true"
   KC_HEALTH_ENABLED: "true"
   KC_HOSTNAME: https://auth.example.com
+  KC_HOSTNAME_ADMIN: http://localhost:8080
   DILIGENCE_WEB_BASE_URL: https://app.example.com

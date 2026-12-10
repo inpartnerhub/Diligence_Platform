@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { logError } from "@/lib/log";
@@ -114,6 +115,7 @@ async function attempt<T>(call: () => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, data: await call() };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message };
     }
