@@ -1,10 +1,12 @@
 import net from "node:net";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Page } from "@playwright/test";
 
 import { type RoleName, statePath } from "./auth";
 
 /** The project the flow specs work in (tests/e2e/fixtures/seed.sh, or E2E_PROJECT_ID for a prepared one). */
 export const projectId = () => process.env.E2E_PROJECT_ID;
+
+const openContexts: BrowserContext[] = [];
 
 /** Flushes backend Redis rate-limit keys in DB 0 without wiping frontend BFF sessions in DB 1. */
 export async function resetRateLimits(): Promise<void> {
@@ -25,5 +27,12 @@ export async function resetRateLimits(): Promise<void> {
 /** A page signed in as the role, in its own browser context (like a separate person on another machine). */
 export async function as(browser: Browser, role: RoleName): Promise<Page> {
   const context = await browser.newContext({ storageState: statePath(role) });
+  openContexts.push(context);
   return context.newPage();
+}
+
+/** Closes all role contexts opened via `as()` during a test so pages do not leak across serial runs. */
+export async function closeSessions(): Promise<void> {
+  const contexts = openContexts.splice(0, openContexts.length);
+  await Promise.all(contexts.map((ctx) => ctx.close().catch(() => {})));
 }

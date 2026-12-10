@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { credentials, ROLES } from "../support/auth";
 import { label } from "../support/i18n";
-import { as, projectId, resetRateLimits } from "../support/session";
+import { as, closeSessions, projectId, resetRateLimits } from "../support/session";
 
 /**
  * One due diligence engagement end to end, each step by the role that does it in practice (PRD Bab 5 and 11):
@@ -31,6 +31,9 @@ test.beforeAll(() => {
 test.beforeEach(async () => {
   await resetRateLimits();
 });
+test.afterEach(async () => {
+  await closeSessions();
+});
 // Skipped only without the fixture or the users; the sessions themselves come from auth.setup.ts, which runs first.
 test.skip(
   !projectId() || !ROLES.every((role) => credentials(role)),
@@ -54,12 +57,28 @@ const action = (page: Page, key: string) =>
     .filter({ hasText: label(key, { exact: true }) });
 
 /** Picks a folder in a tree select inside the drawer (data-room folder pickers). */
-async function chooseFolder(page: Page, placeholderKey: string, folder: string) {
+async function chooseFolder(page: Page, placeholderKey: string, folder: string, timeout?: number) {
   await drawer(page)
     .locator(".ant-select")
     .filter({ hasText: label(placeholderKey) })
-    .click();
-  await page.locator(".ant-select-tree-title").filter({ hasText: folder }).click();
+    .click({ timeout });
+  await page.locator(".ant-select-tree-title").filter({ hasText: folder }).click({ timeout });
+}
+
+/** Clicks a table row and retries until React hydration attaches onClick and opens the drawer. */
+async function openRow(page: Page, name: RegExp) {
+  await expect(async () => {
+    await page.getByRole("row", { name }).click();
+    await expect(drawer(page)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
+/** Clicks a button that opens a modal, retrying if the first click landed before React hydrated. */
+async function openModal(page: Page, buttonName: RegExp) {
+  await expect(async () => {
+    await page.getByRole("button", { name: buttonName }).click();
+    await expect(modal(page)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 test("1 · the project manager releases the request list to the target", async ({ browser }) => {
@@ -69,7 +88,7 @@ test("1 · the project manager releases the request list to the target", async (
 
   const page = await as(browser, "pm");
   await page.goto(project("/requests"));
-  await page.getByRole("button", { name: label("requests.release", { exact: true }) }).click();
+  await openModal(page, label("requests.release", { exact: true }));
   await modal(page).locator(".ant-btn-primary").click();
   await expect(
     page.getByRole("row", { name: /LEG-001/ }).getByText(label("requests.statusValues.REQUESTED")),
@@ -79,7 +98,7 @@ test("1 · the project manager releases the request list to the target", async (
 test("2 · the target uploads the deed and reports the item delivered", async ({ browser }) => {
   const page = await as(browser, "target");
   await page.goto(project("/requests"));
-  await page.getByRole("row", { name: /LEG-001/ }).click();
+  await openRow(page, /LEG-001/);
   await chooseFolder(page, "documentSource.chooseFolder", "01 Legal");
   await drawer(page).locator("input[type=file]").setInputFiles(DOCUMENT);
   await toast(page, "requests.linked");
@@ -97,7 +116,7 @@ test("3 · the analyst records a rated finding citing the delivered deed and sub
   test.setTimeout(240_000);
   const page = await as(browser, "analyst");
   await page.goto(project("/findings"));
-  await page.getByRole("button", { name: label("findings.newFinding") }).click();
+  await openModal(page, label("findings.newFinding"));
   await modal(page).locator("#category").fill("Corporate");
   await modal(page).locator("#title").fill(FINDING);
   await modal(page)
@@ -112,12 +131,12 @@ test("3 · the analyst records a rated finding citing the delivered deed and sub
   // each attempt opens the finding afresh.
   await expect(async () => {
     await page.goto(project("/findings"));
-    await page.getByRole("row", { name: new RegExp(FINDING) }).click();
-    await chooseFolder(page, "findings.chooseFolder", "01 Legal");
+    await openRow(page, new RegExp(FINDING));
+    await chooseFolder(page, "findings.chooseFolder", "01 Legal", 5_000);
     await drawer(page)
       .locator(".ant-select")
       .filter({ hasText: label("findings.chooseDocument") })
-      .click();
+      .click({ timeout: 5_000 });
     await page.locator(".ant-select-item-option").filter({ hasText: "deed-of-establishment.pdf" }).click({
       timeout: 3_000,
     });
@@ -132,7 +151,7 @@ test("3 · the analyst records a rated finding citing the delivered deed and sub
 test("4 · the project manager approves it (four eyes)", async ({ browser }) => {
   const page = await as(browser, "pm");
   await page.goto(project("/findings"));
-  await page.getByRole("row", { name: new RegExp(FINDING) }).click();
+  await openRow(page, new RegExp(FINDING));
   await action(page, "findings.actions.APPROVED").click();
   await expect(drawer(page).getByText(label("findings.statusValues.APPROVED")).first()).toBeVisible();
 
@@ -144,7 +163,7 @@ test("4 · the project manager approves it (four eyes)", async ({ browser }) => 
 test("5 · only a partner releases it to the client", async ({ browser }) => {
   const page = await as(browser, "partner");
   await page.goto(project("/findings"));
-  await page.getByRole("row", { name: new RegExp(FINDING) }).click();
+  await openRow(page, new RegExp(FINDING));
   await action(page, "findings.actions.RELEASED").click();
   await expect(drawer(page).getByText(label("findings.statusValues.RELEASED")).first()).toBeVisible();
 });
@@ -158,7 +177,7 @@ test("6 · the client now sees the released finding", async ({ browser }) => {
 test("7 · the analyst's question waits for approval before the target sees it", async ({ browser }) => {
   const analyst = await as(browser, "analyst");
   await analyst.goto(project("/qna"));
-  await analyst.getByRole("button", { name: label("qna.newQuestion") }).click();
+  await openModal(analyst, label("qna.newQuestion"));
   await modal(analyst).locator("#body").fill(QUESTION);
   await modal(analyst)
     .getByRole("button", { name: label("qna.submitForApproval", { exact: true }) })
@@ -173,7 +192,7 @@ test("7 · the analyst's question waits for approval before the target sees it",
 test("8 · the project manager approves and sends it", async ({ browser }) => {
   const page = await as(browser, "pm");
   await page.goto(project("/qna"));
-  await page.getByRole("row", { name: new RegExp(QUESTION.slice(0, 40)) }).click();
+  await openRow(page, new RegExp(QUESTION.slice(0, 40)));
   await action(page, "qna.moves.SENT").click();
   await expect(drawer(page).getByText(label("qna.statusValues.SENT")).first()).toBeVisible();
 });
@@ -181,7 +200,7 @@ test("8 · the project manager approves and sends it", async ({ browser }) => {
 test("9 · the target answers and uploads the resolution from the answer panel", async ({ browser }) => {
   const page = await as(browser, "target");
   await page.goto(project("/qna"));
-  await page.getByRole("row", { name: new RegExp(QUESTION.slice(0, 40)) }).click();
+  await openRow(page, new RegExp(QUESTION.slice(0, 40)));
   await drawer(page)
     .getByPlaceholder(label("qna.answerPlaceholder"))
     .fill("Attached: the deed; the resolution follows.");
@@ -198,7 +217,7 @@ test("9 · the target answers and uploads the resolution from the answer panel",
 test("10 · the project manager closes the question", async ({ browser }) => {
   const page = await as(browser, "pm");
   await page.goto(project("/qna"));
-  await page.getByRole("row", { name: new RegExp(QUESTION.slice(0, 40)) }).click();
+  await openRow(page, new RegExp(QUESTION.slice(0, 40)));
   await action(page, "qna.moves.CLOSED").click();
   await expect(drawer(page).getByText(label("qna.statusValues.CLOSED")).first()).toBeVisible({ timeout: 30_000 });
 });
@@ -206,7 +225,7 @@ test("10 · the project manager closes the question", async ({ browser }) => {
 test("11 · a partner generates the report from the released finding and issues it", async ({ browser }) => {
   const page = await as(browser, "partner");
   await page.goto(project("/reports"));
-  await page.getByRole("button", { name: label("reports.generate", { exact: true }) }).click();
+  await openModal(page, label("reports.generate", { exact: true }));
   await modal(page).locator(".ant-btn-primary").click();
   await toast(page, "reports.generated", 60_000); // Word, then PDF through Gotenberg
   await page
