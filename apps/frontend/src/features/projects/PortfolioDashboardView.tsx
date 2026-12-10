@@ -28,7 +28,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { PageHeader } from "@/components/PageHeader";
-import { riskColors } from "@/theme/themeConfig";
+import { brandColors, riskColors } from "@/theme/themeConfig";
 
 import {
   STAGES,
@@ -97,7 +97,7 @@ export function PortfolioDashboardView({ portfolio }: Readonly<PortfolioDashboar
       render: (_, record) => (
         <Flex vertical gap={2}>
           <Link href={`/projects/${record.projectId}`}>
-            <Typography.Text strong style={{ color: "#1890ff" }}>
+            <Typography.Text strong style={{ color: brandColors.primary }}>
               {record.name}
             </Typography.Text>
           </Link>
@@ -196,31 +196,55 @@ export function PortfolioDashboardView({ portfolio }: Readonly<PortfolioDashboar
 
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}>
-          <Card>
+          <Card className="inpartner-card-kpi" style={{ borderTop: `3px solid ${brandColors.primary}` }}>
             <Statistic
               title={t("portfolio.activeProjects")}
               value={portfolio.activeProjects}
               suffix={`/ ${portfolio.totalProjects}`}
-              prefix={<FolderOpenOutlined />}
+              prefix={
+                <span
+                  className="inpartner-kpi-icon"
+                  style={{ background: brandColors.primaryTint, color: brandColors.primary }}
+                >
+                  <FolderOpenOutlined />
+                </span>
+              }
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card>
+          <Card className="inpartner-card-kpi" style={{ borderTop: `3px solid ${brandColors.gold}` }}>
             <Statistic
               title={t("portfolio.avgFulfillment")}
               value={avgCompletion}
               suffix="%"
-              prefix={<CheckCircleOutlined />}
+              prefix={
+                <span
+                  className="inpartner-kpi-icon"
+                  style={{ background: brandColors.goldSoft, color: brandColors.goldText }}
+                >
+                  <CheckCircleOutlined />
+                </span>
+              }
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card>
+          <Card className="inpartner-card-kpi" style={{ borderTop: `3px solid ${brandColors.primaryLight}` }}>
             <Statistic
               title={t("portfolio.overdueRequests")}
               value={portfolio.totalOverdueRequests}
-              prefix={<ClockCircleOutlined />}
+              prefix={
+                <span
+                  className="inpartner-kpi-icon"
+                  style={{
+                    background: portfolio.totalOverdueRequests > 0 ? "#fff1f0" : brandColors.primaryTint,
+                    color: portfolio.totalOverdueRequests > 0 ? riskColors.CRITICAL : brandColors.primary,
+                  }}
+                >
+                  <ClockCircleOutlined />
+                </span>
+              }
               styles={{
                 content: portfolio.totalOverdueRequests > 0 ? { color: riskColors.CRITICAL } : undefined,
               }}
@@ -228,11 +252,21 @@ export function PortfolioDashboardView({ portfolio }: Readonly<PortfolioDashboar
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card>
+          <Card className="inpartner-card-kpi" style={{ borderTop: `3px solid ${brandColors.navy}` }}>
             <Statistic
               title={t("portfolio.criticalFindings")}
               value={portfolio.criticalFindings}
-              prefix={<AlertOutlined />}
+              prefix={
+                <span
+                  className="inpartner-kpi-icon"
+                  style={{
+                    background: portfolio.criticalFindings > 0 ? "#fff1f0" : brandColors.primaryTint,
+                    color: portfolio.criticalFindings > 0 ? riskColors.CRITICAL : brandColors.primary,
+                  }}
+                >
+                  <AlertOutlined />
+                </span>
+              }
               styles={{
                 content: portfolio.criticalFindings > 0 ? { color: riskColors.CRITICAL } : undefined,
               }}
@@ -246,7 +280,7 @@ export function PortfolioDashboardView({ portfolio }: Readonly<PortfolioDashboar
           {STAGES.map((stage) => {
             const count = portfolio.projectsByStage[stage] ?? 0;
             return (
-              <Badge key={stage} count={count} overflowCount={99} showZero color="#1890ff">
+              <Badge key={stage} count={count} overflowCount={99} showZero color={brandColors.primary}>
                 <Tag
                   color={selectedStage === stage ? "blue" : "default"}
                   style={{

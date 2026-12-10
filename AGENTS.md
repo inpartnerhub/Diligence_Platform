@@ -45,8 +45,9 @@ Use the Makefile (`make help`). Key targets:
 the change touches persistence, migrations, messaging, security filters, or anything a Testcontainers
 test covers. Never claim a check you did not actually run — report the exact commands and results.
 
-e2e (`tests/e2e/`, Playwright) and performance (`tests/performance/`, k6) suites exist but are **not
-wired into CI yet**; they run manually against a full stack with the seed fixture.
+Playwright e2e tests (`tests/e2e/`) run in CI via `.github/workflows/e2e.yml` against the slim
+`compose.e2e.yaml` stack (embedded ingestion/PDF fallbacks); performance (`tests/performance/`, k6) remains manual
+against a full stack with the seed fixture.
 
 ## Conventions
 
@@ -75,10 +76,9 @@ wired into CI yet**; they run manually against a full stack with the seed fixtur
 ## Before go-live (known open gates — don't claim "production ready" without these)
 
 Tracked in [docs/production-readiness-review-report.md](docs/production-readiness-review-report.md):
-branch protection on `main`, image-signature verification (`cosign verify`) at deploy, e2e in CI,
-compose container hardening (read-only rootfs / cap-drop), single-server RLS backstop
-(`FORCE ROW LEVEL SECURITY`), plus process gates: external pentest, UAT sign-off, first real
-backup/restore test.
+branch protection on `main`, Kyverno admission policy enforcement (`infrastructure/kubernetes/policies`), plus
+process/legal gates: external pentest (#66), UAT sign-off, and UU PDP governance approvals
+(DPIA/RoPA/Subprocessors).
 
 ## Docs to consult
 

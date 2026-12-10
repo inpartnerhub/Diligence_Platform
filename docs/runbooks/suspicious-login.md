@@ -36,3 +36,8 @@ detection, IP restriction per project).
 - Mass download that the user cannot explain: disable the account, sign out its sessions and treat it as a possible
   leak (SEV-1, [incident-response.md](incident-response.md)); the watermarks name the user on every page taken.
 - If an account accessed documents it should not have: treat as SEV-1 ([incident-response.md](incident-response.md)).
+
+> **Single-server (compose).** Reach the Keycloak Admin Console via SSH tunnel (`ssh -L 8180:127.0.0.1:8180 user@<vps>`),
+> inspect `429`/access logs with `docker compose -f compose.prod.yaml logs backend caddy --since=30m`, and block
+> abusive source IPs at the VPS host firewall (`ufw`/`nftables`) or cloud security group instead of NGINX Ingress
+> annotations.
