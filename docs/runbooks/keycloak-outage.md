@@ -20,3 +20,9 @@ fetch the JWKS.
 - SSO broker (Entra ID / Google) down: internal users sign in with password + TOTP if they have one; external users
   are unaffected.
 - Never disable MFA or brute-force protection to "get users in" (PRD ADM-02).
+
+> **Single-server (compose).** Check container status and logs via
+> `docker compose -f compose.prod.yaml --env-file .env.prod ps keycloak` and
+> `docker compose -f compose.prod.yaml logs keycloak --since=15m`. Access the Admin Console over an SSH tunnel
+> (`ssh -L 8180:127.0.0.1:8180 user@<vps>`), and restart with
+> `docker compose -f compose.prod.yaml --env-file .env.prod restart keycloak`.

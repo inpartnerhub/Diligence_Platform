@@ -4,6 +4,8 @@ global:
   # No hardcoded environment label: this file is shared by the local stack and the single-server prod observability
   # profile, so a static value would mislabel one of them. Set the environment via remote-write/federation if needed.
 
+# No alerting / Alertmanager receiver is wired in the compose observability profile: alerts are advisory in the
+# Prometheus UI, while active single-server notifications go through Sentry and the external uptime monitor.
 rule_files:
   - /etc/prometheus/alerts.yml
 

@@ -35,6 +35,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 
 import { useStepUp } from "@/lib/auth/useStepUp";
+import { brandColors } from "@/theme/themeConfig";
 
 import {
   createWebhook,
@@ -316,10 +317,10 @@ export function WebhooksView({
             )}
 
             <details style={{ marginTop: 6, fontSize: 12 }}>
-              <summary style={{ cursor: "pointer", color: "#1677ff" }}>{t("viewPayload")}</summary>
+              <summary style={{ cursor: "pointer", color: brandColors.primary }}>{t("viewPayload")}</summary>
               <pre
                 style={{
-                  background: "#f5f5f5",
+                  background: brandColors.canvas,
                   padding: 8,
                   borderRadius: 4,
                   marginTop: 4,

@@ -23,3 +23,7 @@ and after every incident.
 
 Contacts (on-call rotation, Security Officer, Data Protection Officer, cloud provider support) live in the
 incident register owned by the Security Officer, not in this public repository.
+
+In single-server compose deployments (`compose.prod.yaml`), Prometheus alert rules under `--profile observability` are
+advisory (no Alertmanager) and active alerting uses Sentry plus external uptime monitoring (see
+[deployment-single-server.md](../deployment-single-server.md#5-observability--health-checklist)).
