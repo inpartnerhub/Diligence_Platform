@@ -21,7 +21,9 @@ kubectl apply -k infrastructure/kubernetes/keycloak/overlays/<env>
 kubectl -n diligence-keycloak-<env> rollout status deploy/keycloak
 ```
 
-Wait for `ExternalSecret/keycloak-secrets` to sync before the pod starts.
+Wait for `ExternalSecret/keycloak-secrets` to sync before the pod starts. `DILIGENCE_WEB_BASE_URL` in each overlay's
+`keycloak-config` ConfigMap sets the `diligence-web` redirect/post-logout URIs and web origins when importing
+`diligence-realm.json` (matching `compose.prod.yaml`, #169).
 
 ## Admin Access (Internal Only)
 

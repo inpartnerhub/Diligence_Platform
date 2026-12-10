@@ -29,12 +29,12 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | Medium | 5 | 4 | 4 | — |
 | Low/Info | 4 | — | 5 | — |
 
-> Counts above are the original audit snapshot. **Update 2026-12-10 (working-tree, not yet merged):** SEC-04, BE-05 and
-> INF-06 are now **Fixed**, and CI-07 is **partially fixed**. SEC-01 is **Fixed for the app containers** (backend,
-> frontend); only its stateful/root services remain. CI-05 is resolved as won't-reorder (the scan already gates before
-> push). CI-08 stays deferred — a Playwright CI workflow was prototyped but the full stack starves a 2-core runner, so
-> it needs a larger runner (the `mvp-flow` retry-safety fix it surfaced is kept). So the live Deferred-in-repo set is
-> effectively CI-08, the `verification-metadata.xml` half of CI-07, and SEC-01's stateful services. See the per-finding rows below.
+> Counts above are the original audit snapshot. **Update 2026-12-10:** SEC-04, BE-05, INF-06, SEC-01 (app
+> containers), `distributionSha256Sum` (CI-07), and CI-05 are **merged in `main`** (PR #309–#311). Also **Fixed** on
+> `main`: CI-02, CI-04 (docs), SEC-03 (config), OPS-03, OPS-05 (documented), and OPS-07. CI-08 stays deferred — a
+> Playwright CI workflow was prototyped but the full stack starves a 2-core runner, so it needs a larger runner (the
+> `mvp-flow` retry-safety fix is merged; tracked in #312). So the live Deferred-in-repo set is effectively CI-08, the
+> `verification-metadata.xml` half of CI-07, and SEC-01's stateful services. See the per-finding rows below.
 
 ## Findings & status
 
@@ -47,33 +47,33 @@ image-signature enforcement, a tested restore) plus two defense-in-depth code ch
 | BE-02 | No DB `statement_timeout` / `idle_in_transaction_session_timeout` | High | **Fixed** |
 | BE-03 | K8s readiness probe didn't gate on DB health | High | **Fixed** |
 | FE-01 | No React error boundary (built-in error page breaks CSP) | High | **Fixed** |
-| SEC-01 | compose app containers lack read-only rootfs / cap-drop | High | **Fixed** (working-tree): backend + frontend hardened; stateful/root services left as-is |
-| SEC-04 | Single-server backend logged in as DB owner (RLS backstop missing) | Medium→High | **Fixed** (working-tree 2026-12-10): dedicated non-owner `diligence_app` login role |
-| CI-02 | Deploy not gated on commit CI status; no `cosign verify` | High | Ops/Process |
+| SEC-01 | compose app containers lack read-only rootfs / cap-drop | High | **Fixed** (#310): backend + frontend hardened; stateful/root services left as-is |
+| SEC-04 | Single-server backend logged in as DB owner (RLS backstop missing) | Medium→High | **Fixed** (#309): dedicated non-owner `diligence_app` login role |
+| CI-02 | Deploy not gated on commit CI status; no `cosign verify` | High | **Fixed**: commit check-run gate + keyless `cosign verify` in `deploy.yml` |
 | CI-03 | Image signatures produced but never verified at admission (Kyverno opt-in) | High | Ops/Process |
-| CI-04 | Single-server mode has no supply-chain pipeline | High | Ops/Process |
+| CI-04 | Single-server mode has no supply-chain pipeline | High | **Fixed**: `cosign verify` procedure added to `deployment-single-server.md` |
 | OPS-02 | Secret-rotation runbook was AWS/ESO-only | High | **Fixed** (compose section added) |
-| OPS-03 | Core runbooks use K8s/RDS/NGINX commands | High | Partially fixed (ingestion-queue, slow-api) |
+| OPS-03 | Core runbooks use K8s/RDS/NGINX commands | High | **Fixed**: single-server sections added to all remaining runbooks |
 | BE-04 | "compose backend has no healthcheck → stack won't start" | High | **Dismissed** (image HEALTHCHECK satisfies it) |
 | SEC-02 / INF-03 | Prod images default to mutable `:main` tag | Medium | **Fixed** (`.env.prod.example` placeholder) |
 | INF-04 | No CPU/pids limits | Medium | **Fixed** (`pids_limit`; CPU documented as tunable) |
 | INF-05 | Prometheus `external_labels: environment: local` leaks into prod | Low | **Fixed** |
-| CI-05 | Trivy scans the `:scan` build, not the pushed image; `ignore-unfixed` | Medium | **Won't-reorder (documented)**: scanning the loaded image gates *before* push; `:scan` is byte-identical to the pushed build |
+| CI-05 | Trivy scans the `:scan` build, not the pushed image; `ignore-unfixed` | Medium | **Won't-reorder (#311)**: scanning the loaded image gates *before* push; `:scan` is byte-identical to the pushed build |
 | CI-06 | Trivy-ignored Guava CVE not time-boxed | Medium | **Fixed** (review date added) |
-| CI-07 | No Gradle dependency verification / wrapper checksum | Medium | **Partially fixed** (working-tree): wrapper `distributionSha256Sum` added; `verification-metadata.xml` still deferred |
-| CI-08 | Playwright e2e suite never runs in CI | Medium | **Deferred**: workflow prototyped; full-stack e2e needs a larger CI runner (2-core starves the stack). `mvp-flow` retry-safety fix landed |
-| BE-05 | No correlation/trace ID in structured logs | Medium | **Fixed** (working-tree 2026-12-10): `RequestIdFilter` |
+| CI-07 | No Gradle dependency verification / wrapper checksum | Medium | **Partially fixed** (#309): wrapper `distributionSha256Sum` added; `verification-metadata.xml` still deferred |
+| CI-08 | Playwright e2e suite never runs in CI | Medium | **Deferred** (#312): workflow prototyped; full-stack e2e needs a larger CI runner (2-core starves the stack). `mvp-flow` retry-safety fix landed (#311) |
+| BE-05 | No correlation/trace ID in structured logs | Medium | **Fixed** (#309): `RequestIdFilter` |
 | OPS-04 | ingestion-queue runbook contradicts single-server model | Medium | **Fixed** |
-| OPS-05 | Alert rules fire into nothing (no Alertmanager/Grafana in compose) | Medium | Ops/Process |
-| INF-06 | App base images tag-pinned, not digest-pinned | Low | **Fixed** (working-tree 2026-12-10): digest-pinned |
+| OPS-05 | Alert rules fire into nothing (no Alertmanager/Grafana in compose) | Medium | **Fixed** (documented): advisory rules in compose documented; active alerts via Sentry + uptime monitor |
+| INF-06 | App base images tag-pinned, not digest-pinned | Low | **Fixed** (#309): digest-pinned |
 | BE-06 | Webhook delivery retries permanent 4xx responses | Low | **Fixed** |
 | FE-02 | HSTS downgraded at the Caddy edge (shorter max-age, no preload) | Low | **Fixed** |
 | OPS-06 | `DB_POOL_SIZE` default wrong in slow-api runbook | Low | **Fixed** |
 | SEC-06 | SECURITY.md infra baseline is K8s-only, read as universal | Low | **Fixed** (scoped) |
-| SEC-03 | Keycloak prod redirect URIs set by a manual Admin Console step | Medium | Ops/Process |
+| SEC-03 | Keycloak prod redirect URIs set by a manual Admin Console step | Medium | **Fixed** (config): `DILIGENCE_WEB_BASE_URL` in `compose.prod.yaml` & K8s Keycloak overlays (check existing volumes) |
 | SEC-05 | Local `.env` holds a production-shaped OIDC secret | Low | Ops/Process |
 | SEC-07 | Realm `sslRequired: external` | Info | By design (no action) |
-| OPS-07 | On-call path not discoverable from README | Low | Ops/Process |
+| OPS-07 | On-call path not discoverable from README | Low | **Fixed**: `README.md` links to `docs/runbooks/README.md` and the incident register |
 
 ## Fixed in this branch
 
@@ -119,7 +119,7 @@ localized and will be built by `backend.yml` CI.
 These are real fixes, withheld only because they can't be validated in this environment and the downside of shipping
 them unverified (a broken migration or a container that won't boot) would be worse than documenting them precisely.
 
-### SEC-01 — compose container hardening — DONE for app containers (working-tree, verified)
+### SEC-01 — compose container hardening — DONE for app containers (#310, verified)
 Implemented for `backend` and `frontend` exactly as below, and verified by rebuilding both images and booting them with
 `--read-only --cap-drop ALL`: the backend runs Flyway (35 migrations) and reaches `Started DiligenceApplication`; the
 frontend boots and serves `/api/health` (200) and `/` (307) with no read-only-filesystem errors. The stateful /
@@ -146,7 +146,7 @@ Harden `postgres`/`redis`/`keycloak`/`caddy` **separately and after testing** �
 specific caps (CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER), so a blanket `cap_drop:[ALL]` will break them. Validate
 with `docker compose up` on a staging host before merging.
 
-### SEC-04 — RLS backstop for single-server — RESOLVED (working-tree 2026-12-10)
+### SEC-04 — RLS backstop for single-server — RESOLVED (#309)
 Resolved with the **non-owner login role** (the "stronger alternative" below), **not** `FORCE ROW LEVEL SECURITY`. The
 single server now mirrors the AWS/K8s model (#177): the backend's runtime credential is a dedicated non-owner,
 non-superuser login role `diligence_app` (`APP_DB_USER`/`APP_DB_PASSWORD`, created on a fresh volume by
@@ -170,9 +170,9 @@ and `diligence_app` is denied DDL. **Existing volumes** need a one-time
   push (exit-code 1 stops a vulnerable image reaching GHCR); the `:scan` build and the pushed build come from the same
   buildx cache and single platform, so they are byte-identical — scanning the pushed digest afterwards would only
   publish-then-fail. `ignore-unfixed: true` is kept on purpose so CVEs with no released fix don't block releases.
-- **CI-07** — *(partially done, working-tree)* `distributionSha256Sum` added to `gradle-wrapper.properties`; Gradle
+- **CI-07** — *(partially done, #309)* `distributionSha256Sum` added to `gradle-wrapper.properties`; Gradle
   dependency verification (`verification-metadata.xml`) still deferred (generate with `./gradlew --write-verification-metadata`).
-- **CI-08** — *(deferred: needs a larger CI runner)* A Playwright-in-CI workflow was prototyped and run against a
+- **CI-08** — *(deferred to #312: needs a larger CI runner)* A Playwright-in-CI workflow was prototyped and run against a
   `--profile app` compose-up stack; it booted the stack, bootstrapped the users and seeded E2E-001, and surfaced a
   real, now-fixed test bug (the ordered `mvp-flow` was not retry-safe — it mutates state but globalSetup seeds once per
   run, so a retry replayed step 1 against released state; `mvp-flow.spec.ts` now re-seeds in `beforeAll`, which reruns
@@ -180,9 +180,9 @@ and `diligence_app` is denied DDL. **Existing volumes** need a one-time
   Playwright browser starves a standard 2-core GitHub runner, so ingestion-dependent steps (upload, malware-scan →
   citable) and even light steps time out intermittently. Reliable green needs a larger runner (or a slimmer e2e
   profile). The retry-safety fix to `mvp-flow.spec.ts` is kept; the workflow is tracked as a follow-up.
-- **BE-05** — *(done, working-tree)* `RequestIdFilter` reads/generates `X-Request-Id` (and parses `traceparent`),
+- **BE-05** — *(done, #309)* `RequestIdFilter` reads/generates `X-Request-Id` (and parses `traceparent`),
   puts them in MDC (emitted by the ECS console format), and echoes `X-Request-Id` on the response.
-- **INF-06** — *(done, working-tree)* `node:22-alpine` and `eclipse-temurin:21-{jdk,jre}-noble` base images are now
+- **INF-06** — *(done, #309)* `node:22-alpine` and `eclipse-temurin:21-{jdk,jre}-noble` base images are now
   digest-pinned (as the infra images already were).
 
 ## Ops / Process (not code)
@@ -190,22 +190,17 @@ and `diligence_app` is denied DDL. **Existing volumes** need a one-time
 1. **CI-01 (top risk)** — enable a branch-protection ruleset on `main`: required status checks (backend, frontend,
    CodeQL, Security), ≥1 non-author approval, dismiss-stale-approvals; replace the placeholder `CODEOWNERS` teams.
    Every other CI guarantee is advisory until this is on.
-2. **CI-03 / CI-02** — enforce image provenance before launch: apply the Kyverno policy
-   (`kubectl apply -k infrastructure/kubernetes/policies`, verify the hardcoded repo subject matches) and add a
-   `cosign verify` + required-checks-green precondition to `deploy.yml`.
-3. **CI-04** — document the single-server release procedure with mandatory `cosign verify` of each image before
-   `docker compose up`, and confirm whether launch is compose- or K8s-based so the right controls are mandatory.
-4. **SEC-03** — replace the manual Keycloak Admin Console step with a prod realm overlay / `kcadm` bootstrap that sets
-   the HTTPS redirect URIs and removes the committed `http://localhost:3000/*` entries.
-5. **SEC-05** — confirm the local `.env` `OIDC_CLIENT_SECRET` is a throwaway; rotate it if it came from any shared
+2. **CI-03** — enforce image provenance in Kubernetes before launch: apply the Kyverno policy
+   (`kubectl apply -k infrastructure/kubernetes/policies`, verify the hardcoded repo subject matches). (`deploy.yml`
+   now gates on commit CI check-runs and `cosign verify` for CI-02, and `deployment-single-server.md` documents the
+   mandatory `cosign verify` step for CI-04.)
+3. **SEC-03 (existing volumes)** — new imports in `compose.prod.yaml` and the Kubernetes Keycloak overlays receive
+   `DILIGENCE_WEB_BASE_URL` automatically; for any already-imported realm volume, verify in Admin Console that HTTPS
+   redirect URIs are set and `http://localhost:3000/*` is removed.
+4. **SEC-05** — confirm the local `.env` `OIDC_CLIENT_SECRET` is a throwaway; rotate it if it came from any shared
    environment. (It is git-ignored and not in history — no committed leak.)
-6. **OPS-05** — either add an Alertmanager receiver (+`alerting:` block) under `--profile observability`, or document
-   that single-server alert rules are advisory and the real notification path is Sentry + the uptime monitor.
-7. **OPS-03 (remaining)** — add single-server command variants to the rest of the runbooks (backend-unavailable,
-   database-migration-failure, keycloak-outage, suspicious-login, failed-events).
-8. **OPS-07** — add a one-line pointer from the README/runbooks to where on-call is defined (the incident register).
-9. **README go-live gates (unchanged)** — external penetration test, UAT sign-off, and a first real backup/**restore**
-   test (now runnable for compose via the new `backup-restore.md` section).
+5. **README go-live gates** — external penetration test, UAT sign-off, UU PDP governance approvals
+   (DPIA/RoPA/Subprocessors), and quarterly restore cadence (first single-server drill completed 2026-11-30).
 
 ## Dismissed
 
