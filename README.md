@@ -23,6 +23,7 @@ see [docs/prd](docs/prd/README.md) for the summary and traceability matrix.
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Security policy: [SECURITY.md](SECURITY.md)
 - Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Operations & on-call: [docs/runbooks/README.md](docs/runbooks/README.md) (on-call rotation and escalation contacts live in the Security Officer's incident register)
 
 ## Repository layout
 
@@ -192,6 +193,7 @@ Secrets are never committed. `.env`, `*.tfvars` and `backend.hcl` are git-ignore
 | `container-image.yml` | called by `backend`, `frontend`, `processing-images` | reusable Docker build, Trivy scan, GHCR push, SBOM, provenance, and keyless `cosign` signing |
 | `codeql.yml` | every PR/push to `main`, weekly | CodeQL SAST for Java, TypeScript, and GitHub Actions workflows |
 | `security.yml` | every PR/push, weekly | gitleaks, pinned-actions check, dependency review, Trivy filesystem + IaC misconfiguration scan |
+| `e2e.yml` | changes in `apps`, `database`, `tests/e2e`, `compose*.yaml`, `keycloak` | Playwright end-to-end suite against the slim `compose.e2e.yaml` stack |
 | `dast.yml` | weekly (Sunday), manual | OWASP ZAP baseline + API scan against the full compose stack |
 | `performance.yml` | manual | k6 load or upload stress tests against `dev` or `staging` |
 | `deploy.yml` | manual | promotes an immutable image tag to dev / staging / prod (GitHub environment protection) |

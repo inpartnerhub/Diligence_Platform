@@ -1,0 +1,116 @@
+/* InPartner Advisory light theme helpers & surface polish (bundled from 'self', CSP-compliant). */
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background-color: #f5f8fc;
+  color: #1e293b;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.inpartner-accent-bar {
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, #1976d3 0%, #4eb7d8 68%, #f9d67c 100%);
+}
+
+.inpartner-sider {
+  border-inline-end: 1px solid #e3ebf5 !important;
+  box-shadow: 2px 0 12px rgba(15, 36, 68, 0.03);
+}
+
+.inpartner-sider .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.inpartner-header {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e3ebf5;
+  box-shadow: 0 1px 4px rgba(15, 36, 68, 0.04);
+}
+
+.inpartner-surface-card {
+  border-color: #e3ebf5;
+  box-shadow: 0 2px 10px rgba(15, 36, 68, 0.04);
+}
+
+.inpartner-hero-card {
+  border-color: #e3ebf5;
+  box-shadow: 0 2px 12px rgba(15, 36, 68, 0.04);
+  overflow: hidden;
+}
+
+.inpartner-card-kpi {
+  border-color: #e3ebf5;
+  box-shadow: 0 2px 8px rgba(15, 36, 68, 0.03);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.inpartner-card-kpi:hover {
+  border-color: #c5d9f0;
+  box-shadow: 0 8px 22px rgba(25, 118, 211, 0.09);
+  transform: translateY(-1px);
+}
+
+.inpartner-kpi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+/* Signature InPartner ocean-blue gradient on primary actions */
+.ant-btn-primary:not(:disabled) {
+  background: linear-gradient(90deg, #1976d3 0%, #2d87dc 58%, #42a9d8 100%);
+  border: none;
+  box-shadow: 0 3px 10px rgba(25, 118, 211, 0.22);
+}
+
+.ant-btn-primary:not(:disabled):hover {
+  background: linear-gradient(90deg, #1668bd 0%, #2578ca 58%, #389ac9 100%) !important;
+  box-shadow: 0 5px 14px rgba(25, 118, 211, 0.28);
+}
+
+/* Sidebar active & hover pill polish */
+.ant-menu-light .ant-menu-item-selected {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 #1976d3;
+}
+
+/* Executive light card, table & drawer polish */
+.ant-card {
+  box-shadow: 0 2px 10px rgba(15, 36, 68, 0.03);
+}
+
+.ant-table-wrapper .ant-table-container {
+  border-radius: 10px;
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #526480;
+  font-weight: 600;
+  border-bottom: 1px solid #dce6f2;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  border-bottom-color: #edf2f8;
+}
+
+.ant-drawer .ant-drawer-header {
+  border-top: 3px solid #1976d3;
+  background: #ffffff;
+}

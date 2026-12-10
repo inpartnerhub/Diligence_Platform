@@ -1,0 +1,57 @@
+<svg width="640" height="720" viewBox="0 0 640 720" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="panel-sky" x1="30" y1="0" x2="610" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2b70b5" />
+      <stop offset="52%" stop-color="#4096c8" />
+      <stop offset="100%" stop-color="#55b8dc" />
+    </linearGradient>
+    <radialGradient id="panel-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(520 140) rotate(90) scale(250 250)">
+      <stop offset="0%" stop-color="#a8e1f7" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#4096c8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="panel-streak" x1="560" y1="158" x2="506" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="720" fill="url(#panel-sky)" />
+  <rect width="640" height="720" fill="url(#panel-glow)" />
+
+  <!-- Subtle stars & shooting star -->
+  <g fill="#ffffff" opacity="0.68">
+    <circle cx="340" cy="54" r="1.8" />
+    <circle cx="372" cy="96" r="1.4" opacity="0.55" />
+    <circle cx="496" cy="118" r="2.0" opacity="0.7" />
+    <circle cx="240" cy="192" r="1.5" opacity="0.5" />
+    <circle cx="110" cy="296" r="1.6" opacity="0.45" />
+    <circle cx="578" cy="240" r="1.7" opacity="0.6" />
+  </g>
+  <path d="M558 160 L508 208" stroke="url(#panel-streak)" stroke-width="1.8" stroke-linecap="round" />
+
+  <!-- Sculpted overlapping billowing dome waves -->
+  <path
+    d="M0 456 C78 402 182 406 258 446 C338 392 448 396 528 436 C572 414 612 416 640 434 L640 720 L0 720 Z"
+    fill="#205da0"
+    opacity="0.55"
+  />
+  <path
+    d="M0 494 C95 440 205 448 292 486 C382 436 492 444 574 478 C602 466 624 468 640 478 L640 720 L0 720 Z"
+    fill="#2b72b5"
+    opacity="0.78"
+  />
+  <path
+    d="M0 538 C110 490 232 504 332 534 C430 486 544 494 640 528 L640 720 L0 720 Z"
+    fill="#3b92c7"
+    opacity="0.88"
+  />
+  <path
+    d="M0 588 C126 544 260 558 370 582 C472 542 566 550 640 578 L640 720 L0 720 Z"
+    fill="#55b8dc"
+    opacity="0.74"
+  />
+  <path
+    d="M0 640 C165 612 340 652 515 622 C568 613 608 618 640 628 L640 720 L0 720 Z"
+    fill="#3581ba"
+  />
+</svg>

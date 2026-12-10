@@ -1,7 +1,10 @@
 {
   "app": {
-    "name": "Diligence Platform",
-    "tagline": "Ruang kerja due diligence"
+    "name": "InPartner Diligence",
+    "brand": "InPartner",
+    "product": "Due Diligence",
+    "tagline": "Ruang kerja due diligence InPartner",
+    "confidential": "Ruang Kerja Rahasia"
   },
   "nav": {
     "projects": "Proyek",

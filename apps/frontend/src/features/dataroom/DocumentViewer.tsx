@@ -35,6 +35,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
+import { brandColors } from "@/theme/themeConfig";
+
 import {
   createAnnotation,
   deleteAnnotation,
@@ -542,9 +544,9 @@ export function DocumentViewer({
                                   height: `${ann.heightPct}%`,
                                   backgroundColor: ann.color ? `${ann.color}44` : "rgba(250, 219, 20, 0.35)",
                                   border: isFocused
-                                    ? "2px solid #1890ff"
+                                    ? `2px solid ${brandColors.primary}`
                                     : `1.5px solid ${ann.color || "#d4b106"}`,
-                                  boxShadow: isFocused ? "0 0 0 4px rgba(24, 144, 255, 0.5)" : undefined,
+                                  boxShadow: isFocused ? "0 0 0 4px rgba(25, 118, 211, 0.45)" : undefined,
                                   borderRadius: 3,
                                   cursor: "pointer",
                                   zIndex: isFocused ? 5 : 2,
@@ -564,8 +566,8 @@ export function DocumentViewer({
                           top: `${Math.min(drawing.startY, drawing.currentY)}%`,
                           width: `${Math.abs(drawing.currentX - drawing.startX)}%`,
                           height: `${Math.abs(drawing.currentY - drawing.startY)}%`,
-                          border: "2px dashed #1890ff",
-                          backgroundColor: "rgba(24, 144, 255, 0.2)",
+                          border: `2px dashed ${brandColors.primary}`,
+                          backgroundColor: "rgba(25, 118, 211, 0.18)",
                           borderRadius: 3,
                           pointerEvents: "none",
                           zIndex: 10,
@@ -619,7 +621,7 @@ export function DocumentViewer({
                 { label: t("colorYellow"), value: "#faad14" },
                 { label: t("colorRed"), value: "#ff4d4f" },
                 { label: t("colorGreen"), value: "#52c41a" },
-                { label: t("colorBlue"), value: "#1890ff" },
+                { label: t("colorBlue"), value: brandColors.primary },
               ].map((c) => (
                 <Radio.Button key={c.value} value={c.value}>
                   <span
@@ -681,8 +683,8 @@ export function DocumentViewer({
                   key={clause.id}
                   size="small"
                   style={{
-                    borderColor: isFocused ? "#1890ff" : undefined,
-                    boxShadow: isFocused ? "0 0 6px rgba(24, 144, 255, 0.4)" : undefined,
+                    borderColor: isFocused ? brandColors.primary : undefined,
+                    boxShadow: isFocused ? "0 0 6px rgba(25, 118, 211, 0.4)" : undefined,
                   }}
                   title={
                     <Flex justify="space-between" align="center" gap={8}>

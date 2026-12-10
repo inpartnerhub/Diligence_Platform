@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { credentials, totp } from "../support/auth";
+import { credentials, submitKeycloakLogin } from "../support/auth";
+import { label } from "../support/i18n";
 
 /**
  * Login → OTP → shell → navigation for an internal user (project manager created by `make keycloak-bootstrap`; every
@@ -19,17 +20,14 @@ test("project manager signs in and sees the consultant navigation", async ({
     /\/realms\/diligence\/protocol\/openid-connect\/auth/,
   );
 
-  await page.locator("#username").fill(pm!.username);
-  await page.locator("#password").fill(pm!.password);
-  await page.locator("#kc-login").click();
-  await page.locator("#otp").fill(totp(pm!.otp!));
-  await page.locator("#kc-login").click();
+  await submitKeycloakLogin(page, pm!);
 
   // Not an admin: the admin page redirects home; consultant areas are in the menu, administration is not.
-  await expect(page).toHaveURL(/localhost:3000\/$/);
+  const appHome = `${new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000").origin}/`;
+  await expect(page).toHaveURL(appHome);
   const nav = page.getByRole("menu");
-  for (const label of [/Request list/, /Data room/, /Temuan|Findings/]) {
-    await expect(nav.getByText(label).first()).toBeVisible();
+  for (const key of ["nav.requests", "nav.dataRoom", "nav.findings"]) {
+    await expect(nav.getByText(label(key, { exact: true })).first()).toBeVisible();
   }
-  await expect(nav.getByText(/Administrasi|Administration/)).toHaveCount(0);
+  await expect(nav.getByText(label("nav.admin", { exact: true }))).toHaveCount(0);
 });

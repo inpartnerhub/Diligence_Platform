@@ -34,7 +34,7 @@ services:
   object-storage:
     # SeaweedFS S3 gateway (S3-compatible, Apache-2.0). MinIO community images are no longer published.
     # Credentials come from .env; the identity file is generated at start-up and never written to the repository.
-    image: chrislusf/seaweedfs:4.55
+    image: chrislusf/seaweedfs:4.56
     environment:
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
@@ -48,7 +48,7 @@ services:
     healthcheck: { <<: *healthcheck, test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9000/status || exit 1"] }
 
   object-storage-init:
-    image: amazon/aws-cli:2.42.2
+    image: amazon/aws-cli:2.43.0
     depends_on: { object-storage: { condition: service_healthy } }
     environment:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
@@ -78,6 +78,9 @@ services:
       CLAMD_CONF_AlertExceedsMax: "yes"
       CLAMD_CONF_AlertEncryptedArchive: "yes"
       CLAMD_CONF_AlertEncryptedDoc: "no"
+      # Reload signatures in place so memory stays at one copy (~1 GiB) instead of doubling to ~2 GiB during the daily
+      # freshclam reload — matches infrastructure/kubernetes/processing/clamav.yaml. Scans briefly wait during a reload.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
     ports: ["127.0.0.1:3310:3310"]
     volumes: ["clamav-data:/var/lib/clamav"]
     healthcheck: { <<: *healthcheck, start_period: 180s, test: ["CMD", "clamdcheck.sh"] }
@@ -90,7 +93,7 @@ services:
 
   mailpit:
     # Catches every e-mail locally (invitations, password reset, notifications). UI: http://localhost:8025
-    image: axllent/mailpit:v1.33
+    image: axllent/mailpit:v1.34
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
   # ---------------------------------------------------------------- security
@@ -117,6 +120,8 @@ services:
       - ./infrastructure/docker/keycloak/diligence-realm.json:/opt/keycloak/data/import/diligence-realm.json:ro
       # Breached/common passwords rejected by the realm policy (ADM-02, #65)
       - ./infrastructure/docker/keycloak/password-blacklists:/opt/keycloak/data/password-blacklists:ro
+      # InPartner custom light login theme
+      - ./infrastructure/docker/keycloak/themes:/opt/keycloak/themes:ro
     healthcheck: { <<: *healthcheck, start_period: 60s, test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"] }
 
   # ---------------------------------------------------------------- applications
@@ -197,7 +202,7 @@ services:
 
   grafana:
     profiles: [observability]
-    image: grafana/grafana:13.3.1
+    image: grafana/grafana:13.3.2
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
