@@ -4,8 +4,10 @@ import { getIronSession, type SessionOptions } from "iron-session";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import * as client from "openid-client";
+import { cache } from "react";
 
 import { serverEnv } from "@/lib/config/env";
+import { safeRelativePath } from "@/lib/security/safePath";
 
 import { oidcConfiguration } from "./oidc";
 import { canAccess, type NavKey } from "./permissions";
@@ -61,28 +63,32 @@ export function hasApplicationRole(user: SessionUser): boolean {
   return user.roles.length > 0;
 }
 
-/** Current session, refreshing the access token when it is about to expire. `null` when signed out. */
-export async function getSession(): Promise<SessionData | null> {
-  const { sid } = await sessionCookie();
-  if (!sid) {
-    return null;
+const inFlightRefreshes = new Map<string, Promise<SessionData | null>>();
+
+function isInvalidGrantError(error: unknown): boolean {
+  if (typeof error === "object" && error !== null) {
+    const record = error as { error?: unknown; code?: unknown };
+    if (record.error === "invalid_grant" || record.code === "invalid_grant") {
+      return true;
+    }
   }
-  const session = await readSession(sid);
-  if (!session) {
-    return null;
-  }
-  if (session.expiresAt - REFRESH_LEEWAY_SECONDS > Date.now() / 1000) {
-    return session;
-  }
-  if (!session.refreshToken) {
-    return null;
-  }
+  return error instanceof Error && error.message.includes("invalid_grant");
+}
+
+async function refreshSession(sid: string, session: SessionData): Promise<SessionData | null> {
   let tokens: Awaited<ReturnType<typeof client.refreshTokenGrant>>;
   try {
-    tokens = await client.refreshTokenGrant(oidcConfiguration(), session.refreshToken);
-  } catch {
-    // Refresh token expired or revoked: signed out. Drop the stored tokens too (#174).
-    await deleteSession(sid).catch(() => undefined);
+    tokens = await client.refreshTokenGrant(oidcConfiguration(), session.refreshToken!);
+  } catch (error) {
+    // Another replica may have rotated the refresh token and saved a newer access token meanwhile.
+    const latest = await readSession(sid).catch(() => null);
+    if (latest && latest.expiresAt - REFRESH_LEEWAY_SECONDS > Date.now() / 1000) {
+      return latest;
+    }
+    if (isInvalidGrantError(error)) {
+      // Refresh token expired or revoked: signed out. Drop the stored tokens too (#174).
+      await deleteSession(sid).catch(() => undefined);
+    }
     return null;
   }
   const now = Math.floor(Date.now() / 1000);
@@ -106,6 +112,32 @@ export async function getSession(): Promise<SessionData | null> {
   await updateSession(sid, refreshed, ttl);
   return refreshed;
 }
+
+/** Current session, refreshing the access token when it is about to expire. `null` when signed out. */
+export const getSession = cache(async (): Promise<SessionData | null> => {
+  const { sid } = await sessionCookie();
+  if (!sid) {
+    return null;
+  }
+  const session = await readSession(sid);
+  if (!session) {
+    return null;
+  }
+  if (session.expiresAt - REFRESH_LEEWAY_SECONDS > Date.now() / 1000) {
+    return session;
+  }
+  if (!session.refreshToken) {
+    return null;
+  }
+  let refreshPromise = inFlightRefreshes.get(sid);
+  if (!refreshPromise) {
+    refreshPromise = refreshSession(sid, session).finally(() => {
+      inFlightRefreshes.delete(sid);
+    });
+    inFlightRefreshes.set(sid, refreshPromise);
+  }
+  return refreshPromise;
+});
 
 /**
  * For server components and actions: the session, or a redirect to the login flow that returns to the page the
@@ -131,5 +163,5 @@ export async function requireAccess(key: NavKey): Promise<SessionData> {
 
 /** Only same-origin relative paths are accepted as post-login targets (prevents open redirects). */
 export function safeReturnTo(value: string | null | undefined): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
+  return safeRelativePath(value) ?? "/";
 }

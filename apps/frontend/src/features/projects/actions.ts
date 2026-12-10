@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 
 import type { Page } from "@/features/admin/types";
 import { ApiError, apiFetch } from "@/lib/api/client";
@@ -30,6 +31,7 @@ async function run<T>(paths: string[], call: () => Promise<T>): Promise<ActionRe
     paths.forEach((path) => revalidatePath(path));
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message, ...stepUpFlag(error) };
     }
@@ -53,6 +55,7 @@ export async function createProject(input: CreateProjectInput): Promise<ActionRe
     };
     return run(["/"], () => apiFetch<Project>("/api/v1/projects", { method: "POST", body: sanitizedInput }));
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -81,6 +84,7 @@ export async function updateProject(
       apiFetch(projectApi(id), { method: "PATCH", body: sanitizedInput }),
     ).then(drop);
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -132,7 +136,8 @@ export async function searchUsers(q: string, organizationId?: string): Promise<U
       withQuery("/api/v1/directory/users", { q: sanitizedQ, organizationId, size: 20 }),
     );
     return page.items;
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return [];
   }
 }
@@ -155,6 +160,7 @@ export async function saveTemplate(id: string | null, input: TemplateInput): Pro
         : apiFetch("/api/v1/project-templates", { method: "POST", body: sanitizedInput }),
     ).then(drop);
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -169,6 +175,7 @@ export async function duplicateTemplate(id: string, name: string): Promise<Actio
       }),
     ).then(drop);
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -203,6 +210,7 @@ export async function createTimeEntry(
       }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -222,6 +230,7 @@ export async function updateTimeEntry(
       }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }

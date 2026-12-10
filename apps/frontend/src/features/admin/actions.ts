@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { stepUpFlag } from "@/lib/auth/stepUpFlag";
@@ -25,6 +26,7 @@ async function run(path: string, call: () => Promise<unknown>): Promise<ActionRe
     revalidatePath(path);
     return { ok: true };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message, ...stepUpFlag(error) };
     }
@@ -109,6 +111,7 @@ export async function createWebhook(
     revalidatePath("/admin/webhooks");
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message, ...stepUpFlag(error) };
     }
@@ -129,6 +132,7 @@ export async function updateWebhook(
     revalidatePath("/admin/webhooks");
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message, ...stepUpFlag(error) };
     }
@@ -146,6 +150,7 @@ export async function rotateWebhookSigningKey(id: string): Promise<ActionResult<
     revalidatePath("/admin/webhooks");
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message, ...stepUpFlag(error) };
     }
@@ -170,6 +175,7 @@ export async function testWebhook(id: string): Promise<ActionResult<WebhookTestR
     revalidatePath("/admin/webhooks");
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message, ...stepUpFlag(error) };
     }
@@ -185,6 +191,7 @@ export async function loadWebhookDeliveries(id: string): Promise<ActionResult<We
     );
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message, ...stepUpFlag(error) };
     }
@@ -200,6 +207,7 @@ export async function startSearchReindex(): Promise<ActionResult<SearchReindexRu
     revalidatePath("/admin/search");
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message, ...stepUpFlag(error) };
     }

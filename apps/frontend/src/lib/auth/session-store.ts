@@ -29,14 +29,49 @@ export interface SessionData {
 
 const KEY_PREFIX = "diligence:session:";
 
-function connect() {
-  return createClient({ url: serverEnv.redisUrl })
-    .on("error", (error: unknown) => logError("Redis session store error", error))
-    .connect();
+const MAX_RECONNECT_RETRIES = 10;
+
+function buildClient(onExhausted: () => void) {
+  const password = serverEnv.redisPassword;
+  return createClient({
+    url: serverEnv.redisUrl,
+    ...(password ? { password } : {}),
+    disableOfflineQueue: true,
+    socket: {
+      connectTimeout: 3000,
+      reconnectStrategy: (retries) => {
+        if (retries > MAX_RECONNECT_RETRIES) {
+          onExhausted();
+          return false;
+        }
+        return Math.min(retries * 200, 2000);
+      },
+    },
+  });
 }
 
-type Redis = Awaited<ReturnType<typeof connect>>;
+type Redis = ReturnType<typeof buildClient>;
 const globalForRedis = globalThis as unknown as { diligenceRedis?: Promise<Redis> };
+
+function clearCachedClient(promise?: Promise<Redis>) {
+  if (!promise || globalForRedis.diligenceRedis === promise) {
+    globalForRedis.diligenceRedis = undefined;
+  }
+}
+
+function connect(): Promise<Redis> {
+  const holder: { promise?: Promise<Redis> } = {};
+  const client = buildClient(() => clearCachedClient(holder.promise));
+  client.on("error", (error: unknown) => logError("Redis session store error", error));
+  client.on("end", () => clearCachedClient(holder.promise));
+  client.on("terminated", () => clearCachedClient(holder.promise));
+  const promise = client.connect().catch((error: unknown) => {
+    clearCachedClient(promise);
+    throw error;
+  });
+  holder.promise = promise;
+  return promise;
+}
 
 /** One connection per server process (survives dev hot reloads via globalThis). */
 function redis(): Promise<Redis> {

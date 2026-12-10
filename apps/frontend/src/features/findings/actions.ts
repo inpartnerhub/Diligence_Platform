@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api/client";
 import {
@@ -32,6 +33,7 @@ async function attempt<T>(call: () => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, data: await call() };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message };
     }
@@ -68,6 +70,7 @@ export async function createFinding(projectId: string, input: FindingInput): Pro
     };
     return run(projectId, () => apiFetch<Finding>(base(projectId), { method: "POST", body: sanitizedInput }));
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -96,6 +99,7 @@ export async function updateFinding(
       apiFetch<Finding>(one(projectId, findingId), { method: "PUT", body: sanitizedInput }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -122,6 +126,7 @@ export async function updateRemediation(
       apiFetch<Finding>(one(projectId, findingId, "/remediation"), { method: "PUT", body }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -188,6 +193,7 @@ export async function addFindingNote(projectId: string, findingId: string, body:
       }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }
@@ -253,6 +259,7 @@ export async function createFindingLibraryTemplate(
       }),
     );
   } catch (error) {
+    unstable_rethrow(error);
     return { ok: false, message: error instanceof Error ? error.message : "Validation failed" };
   }
 }

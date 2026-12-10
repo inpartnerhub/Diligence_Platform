@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { stepUpFlag } from "@/lib/auth/stepUpFlag";
@@ -19,6 +20,7 @@ async function run<T>(projectId: string, call: () => Promise<T>): Promise<Result
     revalidatePath(`/projects/${encodeURIComponent(projectId)}/reports`);
     return { ok: true, data };
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && error.problem.status < 500) {
       return { ok: false, message: error.message, ...stepUpFlag(error) };
     }
