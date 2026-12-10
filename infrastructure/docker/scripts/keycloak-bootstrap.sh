@@ -15,6 +15,10 @@ kc() { docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
 kc config credentials --server http://localhost:8180 --realm master \
   --user "$KEYCLOAK_ADMIN_USERNAME" --password "$KEYCLOAK_ADMIN_PASSWORD"
 
+# Ensure existing local volumes pick up the InPartner light login theme without wiping users.
+kc update "realms/$REALM" -s loginTheme=inpartner -s 'displayName=InPartner Diligence' -s 'attributes.darkMode=false'
+echo "Applied InPartner login theme to realm '$REALM'."
+
 client_uuid=$(kc get clients -r "$REALM" -q clientId=diligence-admin-api --fields id --format csv --noquotes)
 kc update "clients/$client_uuid" -r "$REALM" -s "secret=$KEYCLOAK_ADMIN_CLIENT_SECRET"
 echo "Set diligence-admin-api client secret."

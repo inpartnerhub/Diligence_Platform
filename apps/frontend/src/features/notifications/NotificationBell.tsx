@@ -7,6 +7,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { brandColors } from "@/theme/themeConfig";
+
 import { loadInbox, markAllRead, markRead, unreadCount } from "./actions";
 import { messageKey, safeLink, type InboxEntry } from "./types";
 
@@ -128,7 +130,7 @@ export function NotificationList({
       renderItem={(entry) => (
         <List.Item
           onClick={() => void open(entry)}
-          style={{ cursor: "pointer", background: entry.readAt ? undefined : "rgba(22, 119, 255, 0.06)" }}
+          style={{ cursor: "pointer", background: entry.readAt ? undefined : brandColors.primaryTint }}
         >
           <List.Item.Meta
             title={

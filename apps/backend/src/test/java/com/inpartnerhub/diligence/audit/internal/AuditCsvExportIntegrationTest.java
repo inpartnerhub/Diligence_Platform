@@ -6,6 +6,8 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Tag;
@@ -46,7 +48,9 @@ class AuditCsvExportIntegrationTest {
     @Test
     void streamsEveryMatchingEntryOnceAcrossBatches() throws Exception {
         var action = "test.export-" + UUID.randomUUID();
-        var base = Instant.parse("2026-11-01T00:00:00Z");
+        // First day of the current month: audit.ensure_partitions() keeps only the current and next month's
+        // partitions, so a hardcoded past month makes this test fail once the clock moves past it.
+        var base = YearMonth.now(ZoneOffset.UTC).atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC);
         int rows = AuditCsvExport.BATCH * 2 + 345;
         for (int i = 0; i < rows; i++) {
             // Groups of three share a timestamp, so the id breaks ties at batch boundaries.

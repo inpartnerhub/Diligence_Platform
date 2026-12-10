@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  checks: read # verify commit CI check-runs before promotion (CI-02)
   id-token: write # OIDC federation to the cloud provider; no long-lived credentials
   packages: read # resolve image tags to digests in GHCR (#166)
 
@@ -33,6 +34,33 @@ jobs:
       REGISTRY: ghcr.io/${{ github.repository_owner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify commit CI checks
+        env:
+          IMAGE_TAG: ${{ inputs.image-tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          case "$IMAGE_TAG" in
+            sha-[0-9a-f]*) COMMIT_SHA="${IMAGE_TAG#sha-}" ;;
+            *) echo "::error::image-tag must start with sha- (<full git sha>); got: $IMAGE_TAG"; exit 1 ;;
+          esac
+          checks_json=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${COMMIT_SHA}/check-runs?per_page=100")
+          total=$(printf '%s' "$checks_json" | jq '[.check_runs[] | select(.name != "deploy")] | length')
+          if [ "$total" -eq 0 ]; then
+            echo "::error::No CI check-runs found for commit $COMMIT_SHA"
+            exit 1
+          fi
+          bad=$(printf '%s' "$checks_json" | jq -r '
+            [.check_runs[]
+              | select(.name != "deploy")
+              | select(.status != "completed" or (.conclusion != "success" and .conclusion != "neutral" and .conclusion != "skipped"))
+              | "\(.name): status=\(.status) conclusion=\(.conclusion // "none")"]
+            | .[]')
+          if [ -n "$bad" ]; then
+            echo "::error::Commit $COMMIT_SHA has failing or incomplete CI checks:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "Verified $total CI check-runs passed for $COMMIT_SHA"
       - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5
       # Cluster access without stored credentials (#164): the job's OIDC token for this GitHub environment is exchanged
       # for the environment's deploy role (Terraform output deploy_role_arn, stored as the environment variable
@@ -76,8 +104,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Deploy by digest (#166): the tag is resolved once, here, and the cluster runs exactly that image even if the tag
-      # were moved later. The resolved digests are printed in the job log as the deployment record.
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: v3.1.4
+      # Deploy by digest (#166) and verify keyless cosign signature (CI-02): the tag is resolved once, here, its
+      # signature from container-image.yml on main is verified, and the cluster runs that exact digest.
       - name: Pin images by digest
         working-directory: ${{ env.OVERLAY }}
         env:
@@ -87,7 +118,11 @@ jobs:
             digest=$(docker buildx imagetools inspect "$REGISTRY/diligence-$app:$IMAGE_TAG" --format '{{json .Manifest}}' \
               | jq -r .digest)
             case "$digest" in sha256:*) ;; *) echo "::error::No digest for diligence-$app:$IMAGE_TAG"; exit 1 ;; esac
-            echo "diligence-$app:$IMAGE_TAG -> $digest"
+            cosign verify \
+              --certificate-identity="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/container-image.yml@refs/heads/main" \
+              --certificate-oidc-issuer="https://token.actions.githubusercontent.com" \
+              "$REGISTRY/diligence-$app@$digest"
+            echo "diligence-$app:$IMAGE_TAG -> $digest (cosign verified)"
             kustomize edit set image "ghcr.io/inpartnerhub/diligence-$app=$REGISTRY/diligence-$app@$digest"
           done
       - name: Diff

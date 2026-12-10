@@ -16,3 +16,9 @@ Flyway runs at backend start-up (`spring.flyway`, `validate-on-migrate: true`); 
   migration in a **new** version, and redeploy. Never edit a migration that already ran in any environment.
 - If data was changed partially (non-transactional statements such as `CREATE INDEX CONCURRENTLY`), restore with
   PITR to just before the rollout ([backup-restore.md](backup-restore.md)).
+
+> **Single-server (compose).** Inspect `docker compose -f compose.prod.yaml logs backend --since=30m` for
+> `FlywayException`, and query `flyway_schema_history` via
+> `docker compose -f compose.prod.yaml --env-file .env.prod exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"`.
+> Roll back by reverting `IMAGE_TAG` in `.env.prod` and recreating `backend`, or restore from the latest dump using the
+> single-server section of [backup-restore.md](backup-restore.md).

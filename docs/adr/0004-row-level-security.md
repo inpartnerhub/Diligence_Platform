@@ -20,6 +20,10 @@ findings; the client never sees internal correspondence. Broken access control (
    RLS; members of a NOLOGIN role do not. **Since #177** the application also *logs in* as `diligence_app`
    (`DB_USERNAME`/`DB_PASSWORD`), and only Flyway uses the owner credential (`FLYWAY_USERNAME`/`FLYWAY_PASSWORD`): a
    statement outside a transaction can no longer run with owner rights (DDL, dropping triggers, no RLS).
+   The two credentials are provisioned per platform: on AWS by the operator-managed secret (External Secrets Operator,
+   `infrastructure/kubernetes/base/backend/external-secret.yaml`), and on the single server by
+   `infrastructure/docker/postgres/init-app-role.sh`, which creates the `diligence_app` login role from
+   `APP_DB_USER`/`APP_DB_PASSWORD` on a fresh volume (SEC-04).
    `FORCE ROW LEVEL SECURITY` is deliberately not used: it would subject the owner, and therefore the SECURITY DEFINER
    helper functions that read grants and memberships as the owner (e.g. `dr.has_folder_access`), to the policies they
    implement, and would make data migrations silently skip rows. SECURITY DEFINER functions name `pg_temp` last in

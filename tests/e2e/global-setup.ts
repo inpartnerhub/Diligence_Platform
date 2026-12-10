@@ -11,6 +11,7 @@ export default function globalSetup(): void {
   try {
     process.env.E2E_PROJECT_ID = execFileSync(seed, { encoding: "utf8" }).trim().split("\n").pop();
   } catch (error) {
+    if (process.env.CI) throw error;
     console.warn(
       `E2E fixture not created (flow specs will be skipped): ${(error as Error).message.split("\n")[0]}`,
     );

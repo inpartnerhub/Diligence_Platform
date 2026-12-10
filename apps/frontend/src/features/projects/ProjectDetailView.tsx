@@ -43,7 +43,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 
 import { useStepUp } from "@/lib/auth/useStepUp";
-import { riskColors } from "@/theme/themeConfig";
+import { brandColors, riskColors } from "@/theme/themeConfig";
 
 import {
   addMember,
@@ -103,47 +103,65 @@ export function ProjectDetailView({
 
   return (
     <>
-      <Flex vertical gap={4} style={{ marginBottom: 16 }}>
-        <Link href="/">
-          <ArrowLeftOutlined /> {t("projects.title")}
-        </Link>
-        <Flex align="center" gap={12} wrap>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            {project.name}
-          </Typography.Title>
-          <Tag>{project.code}</Tag>
-          <Tag color={project.status === "ACTIVE" ? "green" : "default"}>
-            {t(`projects.statusValues.${project.status}`)}
-          </Tag>
-          <Tag color="blue">{t(`stages.${project.stage}`)}</Tag>
-          {!project.myRoles.every((role) => role === "CLIENT") && (
-            <>
-              <Link href={`/projects/${project.id}/requests`}>
-                <Button icon={<UnorderedListOutlined />}>{t("nav.requests")}</Button>
-              </Link>
-              <Link href={`/projects/${project.id}/data-room`}>
-                <Button icon={<FolderOpenOutlined />}>{t("dataRoom.open")}</Button>
-              </Link>
-            </>
-          )}
-          {!project.myRoles.every((role) => role === "TARGET") && (
-            <Link href={`/projects/${project.id}/findings`}>
-              <Button icon={<AlertOutlined />}>{t("nav.findings")}</Button>
-            </Link>
-          )}
-          <Link href={`/projects/${project.id}/qna`}>
-            <Button icon={<QuestionCircleOutlined />}>{t("nav.qna")}</Button>
+      <Card className="inpartner-hero-card" style={{ marginBottom: 16 }} styles={{ body: { padding: 0 } }}>
+        <div className="inpartner-accent-bar" />
+        <Flex vertical gap={8} style={{ padding: "16px 20px" }}>
+          <Link href="/" style={{ fontSize: 13, fontWeight: 500 }}>
+            <ArrowLeftOutlined /> {t("projects.title")}
           </Link>
-          {!project.myRoles.every((role) => role === "TARGET") && (
-            <Link href={`/projects/${project.id}/reports`}>
-              <Button icon={<FileTextOutlined />}>{t("nav.reports")}</Button>
-            </Link>
-          )}
+          <Flex align="center" justify="space-between" gap={12} wrap>
+            <Flex align="center" gap={10} wrap>
+              <Typography.Title level={3} style={{ margin: 0, color: brandColors.navy }}>
+                {project.name}
+              </Typography.Title>
+              <Tag
+                style={{
+                  margin: 0,
+                  background: brandColors.primaryTint,
+                  color: brandColors.primaryDark,
+                  borderColor: brandColors.border,
+                }}
+              >
+                {project.code}
+              </Tag>
+              <Tag color={project.status === "ACTIVE" ? "green" : "default"}>
+                {t(`projects.statusValues.${project.status}`)}
+              </Tag>
+              <Tag color="blue">{t(`stages.${project.stage}`)}</Tag>
+            </Flex>
+            <Flex align="center" gap={8} wrap>
+              {!project.myRoles.every((role) => role === "CLIENT") && (
+                <>
+                  <Link href={`/projects/${project.id}/requests`}>
+                    <Button icon={<UnorderedListOutlined />}>{t("nav.requests")}</Button>
+                  </Link>
+                  <Link href={`/projects/${project.id}/data-room`}>
+                    <Button type="primary" icon={<FolderOpenOutlined />}>
+                      {t("dataRoom.open")}
+                    </Button>
+                  </Link>
+                </>
+              )}
+              {!project.myRoles.every((role) => role === "TARGET") && (
+                <Link href={`/projects/${project.id}/findings`}>
+                  <Button icon={<AlertOutlined />}>{t("nav.findings")}</Button>
+                </Link>
+              )}
+              <Link href={`/projects/${project.id}/qna`}>
+                <Button icon={<QuestionCircleOutlined />}>{t("nav.qna")}</Button>
+              </Link>
+              {!project.myRoles.every((role) => role === "TARGET") && (
+                <Link href={`/projects/${project.id}/reports`}>
+                  <Button icon={<FileTextOutlined />}>{t("nav.reports")}</Button>
+                </Link>
+              )}
+            </Flex>
+          </Flex>
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+            {project.targetName} · {project.clientName}
+          </Typography.Text>
         </Flex>
-        <Typography.Text type="secondary">
-          {project.targetName} · {project.clientName}
-        </Typography.Text>
-      </Flex>
+      </Card>
       {project.status === "ARCHIVED" && (
         <Alert
           type="info"
@@ -217,18 +235,18 @@ function DashboardTab({ dashboard }: Readonly<{ dashboard: Dashboard }>) {
     <Flex vertical gap={16}>
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}>
-          <Card>
+          <Card className="inpartner-card-kpi" style={{ borderTop: `3px solid ${brandColors.primary}` }}>
             <Statistic title={t("project.completion")} value={dashboard.completionPercent} suffix="%" />
             <Typography.Text type="secondary">{t("project.completionHelp")}</Typography.Text>
           </Card>
         </Col>
         <Col xs={12} lg={6}>
-          <Card>
+          <Card className="inpartner-card-kpi" style={{ borderTop: `3px solid ${brandColors.gold}` }}>
             <Statistic title={t("project.dueSoon")} value={dashboard.dueSoon} />
           </Card>
         </Col>
         <Col xs={12} lg={6}>
-          <Card>
+          <Card className="inpartner-card-kpi" style={{ borderTop: `3px solid ${brandColors.primaryLight}` }}>
             <Statistic
               title={t("project.overdue")}
               value={dashboard.overdue}
@@ -237,7 +255,7 @@ function DashboardTab({ dashboard }: Readonly<{ dashboard: Dashboard }>) {
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card>
+          <Card className="inpartner-card-kpi" style={{ borderTop: `3px solid ${brandColors.navy}` }}>
             <Statistic title={t("project.members")} value={dashboard.memberCount} />
           </Card>
         </Col>

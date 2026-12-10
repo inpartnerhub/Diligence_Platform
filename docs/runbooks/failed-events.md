@@ -46,3 +46,7 @@ Alerts: `DiligenceEventsFailing` (a listener has had FAILED publications for 30 
 
 Document processing (scan, OCR, previews) runs through the PostgreSQL ingestion queue (`dr.ingestion_job`), not these
 events: see [ingestion-queue.md](ingestion-queue.md).
+
+> **Single-server (compose).** Inspect listener errors via `docker compose -f compose.prod.yaml logs backend --since=1h`
+> and run the `public.event_publication` queries via
+> `docker compose -f compose.prod.yaml --env-file .env.prod exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"`.

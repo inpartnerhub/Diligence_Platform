@@ -4,3 +4,4 @@ metadata:
   name: keycloak-config
 data:
   KC_HOSTNAME: https://auth.dev.example.com
+  DILIGENCE_WEB_BASE_URL: https://app.dev.example.com
