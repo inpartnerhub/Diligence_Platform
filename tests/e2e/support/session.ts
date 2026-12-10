@@ -6,13 +6,15 @@ import { type RoleName, statePath } from "./auth";
 /** The project the flow specs work in (tests/e2e/fixtures/seed.sh, or E2E_PROJECT_ID for a prepared one). */
 export const projectId = () => process.env.E2E_PROJECT_ID;
 
-/** Flushes Redis rate limiting store so automated rapid tests do not trigger HTTP 429. */
+/** Flushes backend Redis rate-limit keys in DB 0 without wiping frontend BFF sessions in DB 1. */
 export async function resetRateLimits(): Promise<void> {
   const redisAuth = process.env.REDIS_PASSWORD;
+  const lua =
+    "local k=redis.call('KEYS','diligence:ratelimit:*'); if #k>0 then return redis.call('DEL',unpack(k)) end; return 0";
   return new Promise((resolve) => {
     const socket = net.createConnection({ host: "127.0.0.1", port: 6379 }, () => {
       const authCmd = redisAuth ? `AUTH ${redisAuth}\r\n` : "";
-      socket.write(`${authCmd}SELECT 1\r\nFLUSHDB\r\nQUIT\r\n`);
+      socket.write(`${authCmd}SELECT 0\r\nEVAL "${lua}" 0\r\nQUIT\r\n`);
     });
     socket.on("data", () => {});
     socket.on("close", () => resolve());

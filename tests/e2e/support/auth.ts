@@ -44,28 +44,45 @@ export function totp(secret: string, at = Date.now()): string {
   return code.toString().padStart(6, "0");
 }
 
-/** Keycloak sign-in through the app: password, then the OTP form (every role, #161). */
-export async function signIn(page: Page, role: RoleName): Promise<void> {
-  const user = credentials(role);
-  if (!user) throw new Error(`No credentials for ${role}`);
-  await page.goto("/");
+/** Submits the Keycloak password and OTP forms once already redirected to Keycloak, retrying once on reused OTP. */
+export async function submitKeycloakLogin(
+  page: Page,
+  user: { username: string; password: string; otp?: string },
+): Promise<void> {
+  const app = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000")
+    .origin;
+  const isAppUrl = (url: URL) =>
+    url.origin === app && !url.pathname.startsWith("/auth/");
+
   await page.locator("#username").fill(user.username);
   await page.locator("#password").fill(user.password);
   await page.locator("#kc-login").click();
   if (user.otp) {
     await page.locator("#otp").fill(totp(user.otp));
     await page.locator("#kc-login").click();
-    // Keycloak refuses a code that was already used (a rerun within 30 s): wait for the next one and retry once.
-    await page.waitForLoadState();
-    if (await page.locator("#otp").isVisible()) {
-      await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
+    // Keycloak refuses a code that was already used (a rerun within 30 s): race redirect against the error banner.
+    const outcome = await Promise.race([
+      page.waitForURL(isAppUrl, { timeout: 15_000 }).then(() => "ok" as const),
+      page
+        .locator(".alert-error, #input-error-otp-code, .kc-feedback-text")
+        .first()
+        .waitFor({ state: "visible", timeout: 15_000 })
+        .then(() => "error" as const),
+    ]).catch(() => "retry" as const);
+
+    if (outcome !== "ok" && (await page.locator("#otp").isVisible())) {
+      await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_500);
       await page.locator("#otp").fill(totp(user.otp));
       await page.locator("#kc-login").click();
     }
   }
-  const app = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000")
-    .origin;
-  await page.waitForURL(
-    (url) => url.origin === app && !url.pathname.startsWith("/auth/"),
-  );
+  await page.waitForURL(isAppUrl);
+}
+
+/** Keycloak sign-in through the app: password, then the OTP form (every role, #161). */
+export async function signIn(page: Page, role: RoleName): Promise<void> {
+  const user = credentials(role);
+  if (!user) throw new Error(`No credentials for ${role}`);
+  await page.goto("/");
+  await submitKeycloakLogin(page, user);
 }
