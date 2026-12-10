@@ -209,29 +209,33 @@ class SearchReindexService {
                 rs.getTimestamp("uploaded_at").toInstant());
     }
 
-    /** Reads the extracted texts in parallel, then indexes in bulk requests of bounded size. */
+    /** Reads the extracted texts in bounded parallel chunks, then indexes in bulk requests of bounded size. */
     private BatchResult indexBatch(List<Candidate> batch) {
-        var reads = batch.stream().map(c -> CompletableFuture.supplyAsync(() -> read(c), readers)).toList();
         long failed = 0;
         long indexed = 0;
         var bulk = new ArrayList<IndexedDocument>();
         long bulkChars = 0;
-        for (var read : reads) {
-            var document = read.join();
-            if (document.isEmpty()) {
-                failed++;
-                continue;
+        int chunkSize = Math.max(1, properties.parallelism());
+        for (int start = 0; start < batch.size(); start += chunkSize) {
+            var chunk = batch.subList(start, Math.min(start + chunkSize, batch.size()));
+            var reads = chunk.stream().map(c -> CompletableFuture.supplyAsync(() -> read(c), readers)).toList();
+            for (var read : reads) {
+                var document = read.join();
+                if (document.isEmpty()) {
+                    failed++;
+                    continue;
+                }
+                var size = document.get().content().length();
+                if (!bulk.isEmpty() && bulkChars + size > properties.bulkMaxSize().toBytes()) {
+                    var rejected = index.indexAll(List.copyOf(bulk)).size();
+                    indexed += bulk.size() - rejected;
+                    failed += rejected;
+                    bulk.clear();
+                    bulkChars = 0;
+                }
+                bulk.add(document.get());
+                bulkChars += size;
             }
-            var size = document.get().content().length();
-            if (!bulk.isEmpty() && bulkChars + size > properties.bulkMaxSize().toBytes()) {
-                var rejected = index.indexAll(List.copyOf(bulk)).size();
-                indexed += bulk.size() - rejected;
-                failed += rejected;
-                bulk.clear();
-                bulkChars = 0;
-            }
-            bulk.add(document.get());
-            bulkChars += size;
         }
         if (!bulk.isEmpty()) {
             var rejected = index.indexAll(List.copyOf(bulk)).size();

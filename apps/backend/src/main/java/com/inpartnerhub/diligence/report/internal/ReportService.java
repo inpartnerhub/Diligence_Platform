@@ -20,6 +20,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -67,6 +69,8 @@ class ReportService {
     static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     static final String PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
     static final int MAX_TITLE = 200;
+
+    private static final Logger log = LoggerFactory.getLogger(ReportService.class);
 
     enum Format {
         DOCX, PDF, PPTX, XLSX
@@ -221,8 +225,8 @@ class ReportService {
                 return report;
             });
         } catch (IOException | RuntimeException ex) {
-            storage.delete(base + ".docx");
-            storage.delete(base + ".pdf");
+            deleteQuietly(base + ".docx", ex);
+            deleteQuietly(base + ".pdf", ex);
             throw ex instanceof IOException io ? new UncheckedIOException(io) : (RuntimeException) ex;
         } finally {
             TemporaryFile.delete(pdf);
@@ -390,8 +394,8 @@ class ReportService {
             throw new AccessDeniedException("Only partners and project managers delete report drafts");
         }
         var report = report(projectId, reportId);
-        if (report.getStatus().isReleased()) {
-            throw new ResourceConflictException("Released reports are immutable and cannot be deleted");
+        if (report.getStatus() != ReportStatus.DRAFT) {
+            throw new ResourceConflictException("Only draft reports can be deleted");
         }
         reports.delete(report);
         reports.flush();
@@ -451,7 +455,8 @@ class ReportService {
         if (internal) {
             return new Download(base + ".pdf", "application/pdf", out -> copy(report.getPdfKey(), out));
         }
-        return new Download(base + ".pdf", "application/pdf", out -> watermarked(report.getPdfKey(), out));
+        var stamp = watermark.captureForCurrentUser();
+        return new Download(base + ".pdf", "application/pdf", out -> watermarked(report.getPdfKey(), stamp, out));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -495,15 +500,28 @@ class ReportService {
         }
     }
 
-    private void watermarked(String key, OutputStream out) throws IOException {
+    private void watermarked(String key, PdfWatermark.Stamp stamp, OutputStream out) throws IOException {
         var file = Files.createTempFile("report-", ".pdf");
         try {
             try (InputStream content = storage.get(key)) {
                 Files.copy(content, file, StandardCopyOption.REPLACE_EXISTING);
             }
-            watermark.stampForCurrentUser(file, true, out);
+            if (stamp != null) {
+                watermark.stamp(file, stamp, true, out);
+            } else {
+                watermark.stampForCurrentUser(file, true, out);
+            }
         } finally {
             Files.deleteIfExists(file);
+        }
+    }
+
+    private void deleteQuietly(String key, Exception primary) {
+        try {
+            storage.delete(key);
+        } catch (RuntimeException cleanupEx) {
+            primary.addSuppressed(cleanupEx);
+            log.warn("Failed to delete orphaned report artifact {} after failure: {}", key, cleanupEx.getMessage());
         }
     }
 

@@ -51,6 +51,8 @@ spring:
       password: ${REDIS_PASSWORD:}
       ssl:
         enabled: ${REDIS_SSL_ENABLED:false}
+      timeout: ${REDIS_TIMEOUT:2s}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
   cache:
     type: redis
     redis:
@@ -101,7 +103,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 100MB
-      max-request-size: 100MB
+      max-request-size: 105MB
 
 server:
   port: 8080
@@ -216,7 +218,7 @@ diligence:
     # Consume the upload queue in this process (#162): false on the API pods, true on diligence-ingestion.
     listener-enabled: ${INGESTION_LISTENER_ENABLED:true}
     poll-interval: ${INGESTION_POLL_INTERVAL:2s}
-    stale-lock-timeout: ${INGESTION_STALE_LOCK_TIMEOUT:10m}
+    stale-lock-timeout: ${INGESTION_STALE_LOCK_TIMEOUT:30m}
     tika-url: ${TIKA_URL:}
     gotenberg-url: ${GOTENBERG_URL:}
     clamav-host: ${CLAMAV_HOST:}

@@ -23,11 +23,24 @@ class ViewerPdfWatermark implements PdfWatermark {
     }
 
     @Override
-    public void stampForCurrentUser(Path pdf, boolean printAllowed, OutputStream out) throws IOException {
+    public PdfWatermark.Stamp captureForCurrentUser() {
         var user = currentUser.requireCurrentUser();
         var name = user.displayName() == null || user.displayName().isBlank() ? user.username() : user.displayName();
-        var stamp = new Watermarker.Stamp(name, user.email(), RequestMetadata.capture().ipAddress(), Instant.now(),
+        return new PdfWatermark.Stamp(name, user.email(), RequestMetadata.capture().ipAddress(), Instant.now(),
                 properties.watermarkZone());
+    }
+
+    @Override
+    public void stamp(Path pdf, PdfWatermark.Stamp captured, boolean printAllowed, OutputStream out)
+            throws IOException {
+        var effective = captured != null ? captured : captureForCurrentUser();
+        var stamp = new Watermarker.Stamp(effective.name(), effective.email(), effective.ipAddress(), effective.at(),
+                effective.zone());
         Watermarker.stampPdf(pdf, stamp, printAllowed, out);
+    }
+
+    @Override
+    public void stampForCurrentUser(Path pdf, boolean printAllowed, OutputStream out) throws IOException {
+        stamp(pdf, captureForCurrentUser(), printAllowed, out);
     }
 }

@@ -10,7 +10,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,6 +28,7 @@ import com.inpartnerhub.diligence.search.SearchIndex;
 @Component
 class PostgresSearchIndex implements SearchIndex {
 
+    private static final Logger log = LoggerFactory.getLogger(PostgresSearchIndex.class);
     private static final int BATCH_SIZE = 500;
     private static final String FRAGMENT_DELIMITER = "\u001F";
 
@@ -49,33 +53,46 @@ class PostgresSearchIndex implements SearchIndex {
                 SELECT websearch_to_tsquery('simple', ?) AS q_simple,
                        websearch_to_tsquery('indonesian', ?) AS q_id,
                        websearch_to_tsquery('english', ?) AS q_en
+            ),
+            matched AS (
+                SELECT i.document_id,
+                       i.version_id,
+                       i.folder_id,
+                       i.name,
+                       i.content,
+                       i.uploaded_at,
+                       ts_rank_cd(i.search_vector, q.q_simple || q.q_id || q.q_en) AS score,
+                       COUNT(*) OVER() AS total_count
+                FROM dr.document_search_index i
+                CROSS JOIN q
+                WHERE i.project_id = ?
+                  AND i.folder_id = ANY (?)
+                  AND (
+                      i.search_vector @@ q.q_simple
+                      OR i.search_vector @@ q.q_id
+                      OR i.search_vector @@ q.q_en
+                  )
+                ORDER BY score DESC, i.uploaded_at DESC
+                LIMIT ? OFFSET ?
             )
-            SELECT i.document_id,
-                   i.version_id,
-                   i.folder_id,
-                   i.name,
-                   ts_rank_cd(i.search_vector, q.q_simple || q.q_id || q.q_en) AS score,
+            SELECT m.document_id,
+                   m.version_id,
+                   m.folder_id,
+                   m.name,
+                   m.score,
                    CASE
-                       WHEN i.content = '' THEN ''
+                       WHEN m.content = '' THEN ''
                        ELSE ts_headline(
                            'simple',
-                           i.content,
+                           m.content,
                            q.q_simple || q.q_id || q.q_en,
                            'StartSel=' || ? || ', StopSel=' || ? || ', MaxWords=30, MinWords=10, MaxFragments=3, FragmentDelimiter=' || chr(31)
                        )
                    END AS highlights,
-                   COUNT(*) OVER() AS total_count
-            FROM dr.document_search_index i
+                   m.total_count
+            FROM matched m
             CROSS JOIN q
-            WHERE i.project_id = ?
-              AND i.folder_id = ANY (?)
-              AND (
-                  i.search_vector @@ q.q_simple
-                  OR i.search_vector @@ q.q_id
-                  OR i.search_vector @@ q.q_en
-              )
-            ORDER BY score DESC, i.uploaded_at DESC
-            LIMIT ? OFFSET ?
+            ORDER BY m.score DESC, m.uploaded_at DESC
             """;
 
     private final JdbcTemplate jdbc;
@@ -105,9 +122,26 @@ class PostgresSearchIndex implements SearchIndex {
             return List.of();
         }
         var indexedAt = Timestamp.from(Instant.now(clock));
-        transactions.executeWithoutResult(status ->
-                jdbc.batchUpdate(UPSERT_SQL, documents, BATCH_SIZE, (ps, doc) -> bindDocument(ps, doc, indexedAt)));
-        return List.of();
+        try {
+            transactions.executeWithoutResult(status ->
+                    jdbc.batchUpdate(UPSERT_SQL, documents, BATCH_SIZE, (ps, doc) -> bindDocument(ps, doc, indexedAt)));
+            return List.of();
+        } catch (DataAccessException ex) {
+            log.warn("Search index batch upsert failed for {} documents ({}); falling back to per-document indexing",
+                    documents.size(), ex.getMessage());
+            var failed = new ArrayList<UUID>();
+            for (var doc : documents) {
+                try {
+                    transactions.executeWithoutResult(
+                            status -> jdbc.update(UPSERT_SQL, ps -> bindDocument(ps, doc, indexedAt)));
+                } catch (DataAccessException rowEx) {
+                    log.warn("Failed to index document {} (version {}): {}", doc.documentId(), doc.versionId(),
+                            rowEx.getMessage());
+                    failed.add(doc.documentId());
+                }
+            }
+            return List.copyOf(failed);
+        }
     }
 
     @Override
@@ -144,12 +178,12 @@ class PostgresSearchIndex implements SearchIndex {
             ps.setString(1, text);
             ps.setString(2, text);
             ps.setString(3, text);
-            ps.setString(4, SearchHit.MATCH_START);
-            ps.setString(5, SearchHit.MATCH_END);
-            ps.setObject(6, query.projectId());
-            ps.setArray(7, ps.getConnection().createArrayOf("uuid", folders));
-            ps.setInt(8, size);
-            ps.setLong(9, offset);
+            ps.setObject(4, query.projectId());
+            ps.setArray(5, ps.getConnection().createArrayOf("uuid", folders));
+            ps.setInt(6, size);
+            ps.setLong(7, offset);
+            ps.setString(8, SearchHit.MATCH_START);
+            ps.setString(9, SearchHit.MATCH_END);
         }, rs -> {
             var hits = new ArrayList<SearchHit>();
             long total = 0;

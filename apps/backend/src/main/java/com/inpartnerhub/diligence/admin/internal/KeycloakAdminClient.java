@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -40,6 +41,7 @@ class KeycloakAdminClient implements IdentityAdminClient {
 
     private final RestClient http;
     private final IdentityProperties properties;
+    private final ReentrantLock tokenLock = new ReentrantLock();
     private volatile CachedToken token;
 
     KeycloakAdminClient(RestClient.Builder builder, IdentityProperties properties) {
@@ -153,7 +155,8 @@ class KeycloakAdminClient implements IdentityAdminClient {
         if (cached != null && cached.expiresAt().isAfter(Instant.now().plusSeconds(30))) {
             return cached.value();
         }
-        synchronized (this) {
+        tokenLock.lock();
+        try {
             if (token == null || token.expiresAt().isBefore(Instant.now().plusSeconds(30))) {
                 var form = new LinkedMultiValueMap<String, String>();
                 form.add("grant_type", "client_credentials");
@@ -171,6 +174,8 @@ class KeycloakAdminClient implements IdentityAdminClient {
                 token = new CachedToken(response.accessToken(), Instant.now().plusSeconds(response.expiresIn()));
             }
             return token.value();
+        } finally {
+            tokenLock.unlock();
         }
     }
 

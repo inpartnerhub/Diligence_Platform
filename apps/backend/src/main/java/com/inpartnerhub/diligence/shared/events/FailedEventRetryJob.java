@@ -34,7 +34,7 @@ class FailedEventRetryJob {
 
     @Scheduled(fixedDelayString = "${diligence.events.retry.interval:PT5M}",
             initialDelayString = "${diligence.events.retry.interval:PT5M}")
-    @SchedulerLock(name = "failed-event-retry", lockAtMostFor = "PT10M")
+    @SchedulerLock(name = "failed-event-retry", lockAtMostFor = "PT10M", lockAtLeastFor = "PT4M")
     void run() {
         var maxAttempts = properties.maxAttempts();
         log.debug("Resubmitting failed event publications (min age {}, under {} attempts)", properties.minAge(),

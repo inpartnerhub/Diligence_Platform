@@ -285,6 +285,12 @@ class FindingService {
             throw new AccessDeniedException("Only project team members can update remediation details");
         }
         var finding = access.finding(context, findingId);
+        if (finding.getStatus() == FindingStatus.ARCHIVED) {
+            throw new ResourceConflictException("Archived findings cannot have their remediation details updated");
+        }
+        if (finding.getStatus() == FindingStatus.RELEASED && !FindingAccess.isPartner(context)) {
+            throw new AccessDeniedException("Only partners can update remediation details on released findings");
+        }
         var validated = validRemediation(remediation);
         finding.updateRemediation(validated, me(), Instant.now(clock));
         events.publishEvent(new FindingChanged(projectId, finding.ref(), "remediation_updated",
@@ -292,7 +298,7 @@ class FindingService {
         return finding;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     byte[] exportRemediation(UUID projectId) {
         var context = access.project(projectId);
         var workstreams = access.workstreams(projectId);

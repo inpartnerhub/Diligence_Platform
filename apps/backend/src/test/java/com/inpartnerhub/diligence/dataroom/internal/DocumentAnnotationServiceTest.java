@@ -54,7 +54,7 @@ class DocumentAnnotationServiceTest {
         when(doc.getProjectId()).thenReturn(PROJECT);
         when(doc.getFolderId()).thenReturn(folderId);
         when(documents.findById(docId)).thenReturn(Optional.of(doc));
-        when(documents.findByProjectId(PROJECT)).thenReturn(List.of(doc));
+        when(documents.findAllById(any())).thenReturn(List.of(doc));
         // The document's folder is within the caller's workstream scope by default.
         when(folder.getId()).thenReturn(folderId);
         when(access.visibleFolders(any())).thenReturn(List.of(folder));
@@ -177,8 +177,9 @@ class DocumentAnnotationServiceTest {
         var hiddenFolderId = UUID.randomUUID();
         var hiddenDoc = mock(Document.class);
         when(hiddenDoc.getId()).thenReturn(hiddenDocId);
+        when(hiddenDoc.getProjectId()).thenReturn(PROJECT);
         when(hiddenDoc.getFolderId()).thenReturn(hiddenFolderId);
-        when(documents.findByProjectId(PROJECT)).thenReturn(List.of(doc, hiddenDoc));
+        when(documents.findAllById(any())).thenReturn(List.of(doc, hiddenDoc));
         // Caller covers only `folder` (folderId); hiddenFolderId is out of scope.
         when(access.visibleFolders(any())).thenReturn(List.of(folder));
 

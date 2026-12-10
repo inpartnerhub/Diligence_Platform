@@ -121,4 +121,21 @@ class PreviewPageCacheTest {
         cache.page(PROJECT, version, 1, 2);
         verify(storage, times(2)).get(RenditionKeys.page(PROJECT, version, 1));
     }
+
+    @Test
+    void deduplicatesConcurrentInFlightPrefetches() {
+        for (var page = 1; page <= 3; page++) {
+            stored(page, 100);
+        }
+        var cache = cache(DataSize.ofKilobytes(64), 2);
+
+        cache.page(PROJECT, version, 1, 3);
+        cache.page(PROJECT, version, 1, 3);
+        assertThat(background).hasSize(2);
+
+        background.forEach(Runnable::run);
+        background.clear();
+        verify(storage, times(1)).get(RenditionKeys.page(PROJECT, version, 2));
+        verify(storage, times(1)).get(RenditionKeys.page(PROJECT, version, 3));
+    }
 }

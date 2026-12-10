@@ -1,11 +1,13 @@
 package com.inpartnerhub.diligence.shared.web;
 
 import java.net.URI;
+import java.util.Locale;
 
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -84,8 +86,28 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** Unique constraints that the application could not pre-check (e.g. rows hidden by row-level security). */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail handleDataIntegrity(DataIntegrityViolationException ex) {
-        log.info("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
+        log.info("Data integrity violation: {}", sanitizeConstraintMessage(ex.getMostSpecificCause().getMessage()));
         return problem(HttpStatus.CONFLICT, ProblemTypes.CONFLICT, "The request conflicts with existing data.");
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail handleOptimisticLocking(OptimisticLockingFailureException ex) {
+        log.info("Optimistic locking failure: {}", ex.getMessage());
+        return problem(HttpStatus.CONFLICT, ProblemTypes.CONFLICT,
+                "The resource was modified by another request. Reload and try again.");
+    }
+
+    static String sanitizeConstraintMessage(String message) {
+        if (message == null) {
+            return "unknown";
+        }
+        int detailIndex = message.toLowerCase(Locale.ROOT).indexOf("detail:");
+        String summary = detailIndex >= 0 ? message.substring(0, detailIndex) : message;
+        int lineBreak = summary.indexOf('\n');
+        if (lineBreak >= 0) {
+            summary = summary.substring(0, lineBreak);
+        }
+        return summary.strip();
     }
 
     @ExceptionHandler(AccessDeniedException.class)

@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.inpartnerhub.diligence.dataroom.DocumentStorage;
 import com.inpartnerhub.diligence.dataroom.RenditionKeys;
+import com.inpartnerhub.diligence.project.ProjectRole;
 import com.inpartnerhub.diligence.shared.web.InvalidRequestException;
 import com.inpartnerhub.diligence.shared.web.ResourceNotFoundException;
 
@@ -64,7 +66,9 @@ class DocumentClauseService {
         if (!context.isInternal()) {
             throw new AccessDeniedException("Key clause intelligence is internal and not visible to target users");
         }
-        var visibleFolderIds = access.visibleFolders(context).stream().map(Folder::getId).toList();
+        var visibleFolderIds = access.visibleFolders(context).stream()
+                .map(Folder::getId)
+                .collect(Collectors.toSet());
         if (visibleFolderIds.isEmpty()) {
             return List.of();
         }
@@ -75,9 +79,17 @@ class DocumentClauseService {
         } else {
             all = clauses.findByProjectIdOrderByCreatedAtDesc(projectId);
         }
+        if (all.isEmpty()) {
+            return List.of();
+        }
 
+        var docIds = all.stream().map(DocumentClause::getDocumentId).collect(Collectors.toSet());
         var docMap = new HashMap<UUID, Document>();
-        documents.findByProjectId(projectId).forEach(d -> docMap.put(d.getId(), d));
+        documents.findAllById(docIds).forEach(d -> {
+            if (projectId.equals(d.getProjectId())) {
+                docMap.put(d.getId(), d);
+            }
+        });
 
         String queryLower = q != null ? q.trim().toLowerCase() : null;
 
@@ -120,8 +132,8 @@ class DocumentClauseService {
 
     List<DocumentClause> triggerExtraction(UUID projectId, UUID documentId) {
         var context = access.writableProject(projectId);
-        if (!context.isInternal()) {
-            throw new AccessDeniedException("Key clause intelligence is internal and not visible to target users");
+        if (!context.hasAnyRole(ProjectRole.PARTNER, ProjectRole.PROJECT_MANAGER, ProjectRole.ANALYST)) {
+            throw new AccessDeniedException("Only analysts, project managers, and partners can trigger clause extraction");
         }
         var doc = verifyDocumentExists(projectId, documentId);
         access.folder(context, doc.getFolderId());
