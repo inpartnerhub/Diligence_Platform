@@ -36,7 +36,7 @@
   },
   "devDependencies": {
     "@ant-design/static-style-extract": "^2.1.0",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
