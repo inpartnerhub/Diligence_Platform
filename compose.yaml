@@ -192,7 +192,7 @@ services:
   # ---------------------------------------------------------------- observability
   prometheus:
     profiles: [observability]
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
     volumes:
       - ./infrastructure/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro

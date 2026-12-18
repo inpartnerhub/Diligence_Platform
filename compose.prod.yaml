@@ -368,7 +368,7 @@ services:
   prometheus:
     <<: *hardening
     profiles: [observability]
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     mem_limit: 384m
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
