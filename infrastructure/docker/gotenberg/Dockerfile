@@ -1,7 +1,7 @@
 # Gotenberg (LibreOffice previews) for the processing namespace (#92), rebuilt into GHCR (the only trusted
 # registry, .trivy/data) and scanned by the Processing images workflow. The gotenberg user moves above UID 10000
 # (Trivy KSV-0020/0021).
-FROM gotenberg/gotenberg:9.12.0@sha256:656d0a5d892ae228756cbbcddb7d17065ced9d2de7d030c91f72bcb77bb73fcf
+FROM gotenberg/gotenberg:9.16.0@sha256:bb1516dc41ef6cfdea4a38101db56613d21238c6e7bd4cc0066c054a83634c1d
 
 USER root
 ARG APT_UPGRADE_EPOCH=2026-12-10
